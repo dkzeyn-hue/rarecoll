@@ -20,6 +20,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -82,7 +83,7 @@ private val PlatinumWhite = Color(0xFFF2F2F7)
 private val DeepGrayText = Color(0xFF636366)
 private val SilverText = Color(0xFFD1D1D6)
 
-private val http = OkHttpClient()
+private val httpClient = OkHttpClient()
 
 data class Shelf(
     val id: String,
@@ -173,7 +174,7 @@ fun CollectionApp() {
         appState = AppState.MAIN
     }
 
-    // Media Gallery Dialog States (Supports swiping next/previous between all post media items)
+    // Media Gallery Dialog States (Supports swiping left/right between all post media items)
     var activeGalleryMedia by remember { mutableStateOf<List<String>?>(null) }
     var activeGalleryIndex by remember { mutableIntStateOf(0) }
     var activeGalleryTitle by remember { mutableStateOf("") }
@@ -213,7 +214,7 @@ fun CollectionApp() {
         try {
             val arr = withContext(Dispatchers.IO) {
                 val u = base.trimEnd('/') + "/posts?collection=" + URLEncoder.encode(id, "UTF-8")
-                http.newCall(Request.Builder().url(u).build()).execute().use { r: Response ->
+                httpClient.newCall(Request.Builder().url(u).build()).execute().use { r: Response ->
                     if (!r.isSuccessful) throw Exception("Server error ${r.code}")
                     JSONObject(r.body?.string() ?: "{}").optJSONArray("items")
                 }
@@ -401,7 +402,7 @@ fun CollectionApp() {
                                 }
 
                                 Text(
-                                    "SWIPEABLE MEDIA GALLERY & ALBUM FEED",
+                                    "SWIPE LEFT / RIGHT LIKE TELEGRAM",
                                     color = DeepGrayText,
                                     fontSize = 8.5.sp,
                                     letterSpacing = 2.sp,
@@ -543,7 +544,7 @@ fun CollectionApp() {
             }
         }
 
-        // Swipeable Media Gallery Dialog (Allows scrolling/swiping next/previous between photos and videos)
+        // Swipeable Media Gallery Dialog (Telegram-style swipe left/right between photos and videos)
         if (activeGalleryMedia != null) {
             MediaGalleryDialog(
                 mediaUrls = activeGalleryMedia!!,
@@ -625,7 +626,7 @@ fun CollectionApp() {
                                         .post(body)
                                         .build()
 
-                                    http.newCall(req).execute().use { r: Response ->
+                                    httpClient.newCall(req).execute().use { r: Response ->
                                         if (r.isSuccessful) {
                                             withContext(Dispatchers.Main) {
                                                 uploadingMedia = false
@@ -735,7 +736,7 @@ fun HtanKyaMlChatScreen(
         try {
             val u = serverUrl.trimEnd('/') + "/channels/htankyaml/chat"
             val jsonStr = withContext(Dispatchers.IO) {
-                http.newCall(Request.Builder().url(u).build()).execute().use { r: Response ->
+                httpClient.newCall(Request.Builder().url(u).build()).execute().use { r: Response ->
                     if (r.isSuccessful) r.body?.string() ?: "{}" else "{}"
                 }
             }
@@ -1337,7 +1338,7 @@ fun SingleMediaCell(
 }
 
 /**
- * Swipeable Media Gallery Dialog (Allows swiping next/previous between all post photos and videos)
+ * Telegram-Style Swipeable Media Gallery Dialog with Filmstrip Thumbnail Bar
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -1348,6 +1349,7 @@ fun MediaGalleryDialog(
     onDismiss: () -> Unit
 ) {
     val pagerState = rememberPagerState(initialPage = initialIndex, pageCount = { mediaUrls.size })
+    val coroutineScope = rememberCoroutineScope()
     val ctx = LocalContext.current
 
     Dialog(
@@ -1410,6 +1412,82 @@ fun MediaGalleryDialog(
                     }
                 }) {
                     Icon(Icons.Default.Download, contentDescription = "Open / Download", tint = MetallicSilver)
+                }
+            }
+
+            // Telegram-Style Bottom Thumbnail Filmstrip Bar
+            if (mediaUrls.size > 1) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, OledBlack.copy(alpha = 0.95f))))
+                        .padding(vertical = 12.dp)
+                ) {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        contentPadding = PaddingValues(horizontal = 16.dp)
+                    ) {
+                        items(mediaUrls.indices.toList()) { index ->
+                            val u = mediaUrls[index]
+                            val isSelected = pagerState.currentPage == index
+                            val isVideo = isVideoUrl(u)
+                            Box(
+                                Modifier
+                                    .padding(horizontal = 4.dp)
+                                    .size(52.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .border(
+                                        width = if (isSelected) 2.dp else 0.8.dp,
+                                        color = if (isSelected) MetallicSilver else SubtleBorder,
+                                        shape = RoundedCornerShape(8.dp)
+                                    )
+                                    .clickable {
+                                        coroutineScope.launch {
+                                            pagerState.animateScrollToPage(index)
+                                        }
+                                    }
+                            ) {
+                                if (!isVideo) {
+                                    AsyncImage(
+                                        model = u,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    val thumbReq = remember(u) {
+                                        ImageRequest.Builder(ctx)
+                                            .data(u)
+                                            .decoderFactory(VideoFrameDecoder.Factory())
+                                            .crossfade(true)
+                                            .build()
+                                    }
+                                    AsyncImage(
+                                        model = thumbReq,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                    Box(
+                                        Modifier
+                                            .matchParentSize()
+                                            .background(Color.Black.copy(alpha = 0.3f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            Icons.Default.PlayArrow,
+                                            contentDescription = null,
+                                            tint = PlatinumWhite,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
