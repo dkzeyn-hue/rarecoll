@@ -29,7 +29,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -86,6 +85,7 @@ data class Post(
     val body: String,
     val kind: String,
     val media: String?,
+    val mediaUrls: List<String>,
     val date: String
 )
 
@@ -128,11 +128,9 @@ fun CollectionApp() {
 
     // Run Cinematic Intro & Loading Sequence once on startup
     LaunchedEffect(Unit) {
-        // Phase 1: Cinematic Intro Screen (1.5s)
         delay(1500)
         appState = AppState.LOADING
 
-        // Phase 2: Premium Loading Progress (1.6s)
         val steps = 40
         for (i in 1..steps) {
             delay(35)
@@ -178,13 +176,26 @@ fun CollectionApp() {
                 if (arr != null) {
                     for (i in 0 until arr.length()) {
                         val o = arr.getJSONObject(i)
+                        val jsonUrls = o.optJSONArray("media_urls")
+                        val urls = buildList {
+                            if (jsonUrls != null) {
+                                for (j in 0 until jsonUrls.length()) {
+                                    val rel = jsonUrls.getString(j)
+                                    add(if (rel.startsWith("http")) rel else base.trimEnd('/') + rel)
+                                }
+                            } else if (!o.isNull("media_url")) {
+                                val rel = o.getString("media_url")
+                                add(if (rel.startsWith("http")) rel else base.trimEnd('/') + rel)
+                            }
+                        }
                         add(
                             Post(
                                 id = o.optString("id"),
                                 title = o.optString("title"),
                                 body = o.optString("body"),
                                 kind = o.optString("media_type"),
-                                media = if (o.isNull("media_url")) null else base.trimEnd('/') + o.optString("media_url"),
+                                media = urls.firstOrNull(),
+                                mediaUrls = urls,
                                 date = o.optString("created_at")
                             )
                         )
@@ -211,8 +222,8 @@ fun CollectionApp() {
     val filteredPosts = remember(posts, mediaFilter) {
         when (mediaFilter) {
             MediaFilter.ALL -> posts
-            MediaFilter.PHOTOS -> posts.filter { it.kind == "image" }
-            MediaFilter.VIDEOS -> posts.filter { it.kind == "video" }
+            MediaFilter.PHOTOS -> posts.filter { it.kind == "image" || it.kind == "mixed" || it.mediaUrls.isNotEmpty() }
+            MediaFilter.VIDEOS -> posts.filter { it.kind == "video" || it.kind == "mixed" || it.mediaUrls.isNotEmpty() }
         }
     }
 
@@ -231,7 +242,6 @@ fun CollectionApp() {
                     AppState.LOADING -> CinematicLoadingScreen(progress = loadingProgress, statusText = loadingTexts[loadingTextIndex])
                     AppState.MAIN -> {
                         if (selected == null) {
-                            // Shelf Selection Screen - Ultra-Luxury OLED & Metallic Aesthetic
                             Column(
                                 Modifier
                                     .fillMaxSize()
@@ -313,7 +323,7 @@ fun CollectionApp() {
 
                                 Spacer(Modifier.weight(1f))
                                 Text(
-                                    "LUXURY EDITION • CLOUD SYNCED",
+                                    "LUXURY EDITION • 500MB MULTI-MEDIA SYNC",
                                     color = DeepGrayText,
                                     fontSize = 8.5.sp,
                                     letterSpacing = 2.sp,
@@ -324,7 +334,6 @@ fun CollectionApp() {
                                 )
                             }
                         } else {
-                            // Collection Media Feed Screen
                             val s = selected!!
                             Column(
                                 Modifier
@@ -333,7 +342,6 @@ fun CollectionApp() {
                                     .statusBarsPadding()
                                     .padding(horizontal = 18.dp)
                             ) {
-                                // Header Bar
                                 Row(
                                     Modifier
                                         .fillMaxWidth()
@@ -352,7 +360,6 @@ fun CollectionApp() {
                                     }
                                 }
 
-                                // Banner Card
                                 Surface(
                                     shape = RoundedCornerShape(18.dp),
                                     color = GraphitePanel,
@@ -367,14 +374,13 @@ fun CollectionApp() {
                                         Spacer(Modifier.width(14.dp))
                                         Column {
                                             Text("Latest updates", color = PlatinumWhite, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                            Text("Tap photos or videos for cinematic review", color = TitaniumGray, fontSize = 11.sp)
+                                            Text("Tap multiple photos or videos for cinematic review", color = TitaniumGray, fontSize = 11.sp)
                                         }
                                     }
                                 }
 
                                 Spacer(Modifier.height(14.dp))
 
-                                // Media Filter Chips
                                 Row(
                                     Modifier
                                         .fillMaxWidth()
@@ -383,11 +389,10 @@ fun CollectionApp() {
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     FilterChipItem("All (${posts.size})", mediaFilter == MediaFilter.ALL) { mediaFilter = MediaFilter.ALL }
-                                    FilterChipItem("Photos (${posts.count { it.kind == "image" }})", mediaFilter == MediaFilter.PHOTOS) { mediaFilter = MediaFilter.PHOTOS }
-                                    FilterChipItem("Videos (${posts.count { it.kind == "video" }})", mediaFilter == MediaFilter.VIDEOS) { mediaFilter = MediaFilter.VIDEOS }
+                                    FilterChipItem("Photos (${posts.count { it.kind == "image" || it.kind == "mixed" }})", mediaFilter == MediaFilter.PHOTOS) { mediaFilter = MediaFilter.PHOTOS }
+                                    FilterChipItem("Videos (${posts.count { it.kind == "video" || it.kind == "mixed" }})", mediaFilter == MediaFilter.VIDEOS) { mediaFilter = MediaFilter.VIDEOS }
                                 }
 
-                                // Posts List
                                 if (filteredPosts.isEmpty()) {
                                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -432,7 +437,6 @@ fun CollectionApp() {
             }
         }
 
-        // Photo Review Viewer Dialog
         if (previewPhotoUrl != null) {
             PhotoViewerDialog(
                 url = previewPhotoUrl!!,
@@ -441,7 +445,6 @@ fun CollectionApp() {
             )
         }
 
-        // Video Review Viewer Dialog
         if (previewVideoUrl != null) {
             VideoViewerDialog(
                 url = previewVideoUrl!!,
@@ -450,7 +453,6 @@ fun CollectionApp() {
             )
         }
 
-        // Settings Dialog
         if (settings) {
             var url by remember { mutableStateOf(base) }
             AlertDialog(
@@ -496,10 +498,6 @@ fun CollectionApp() {
     }
 }
 
-/**
- * 1. CINEMATIC INTRO SCREEN
- * Displays the RARE COLLECTION artwork mascot, branding, and creator credits (@Jgkiz).
- */
 @Composable
 fun CinematicIntroScreen() {
     Box(
@@ -513,7 +511,6 @@ fun CinematicIntroScreen() {
             verticalArrangement = Arrangement.Center,
             modifier = Modifier.padding(24.dp)
         ) {
-            // Mascot Artwork with circular metallic silver frame
             Box(
                 Modifier
                     .size(160.dp)
@@ -554,7 +551,6 @@ fun CinematicIntroScreen() {
 
             Spacer(Modifier.height(48.dp))
 
-            // Creator Introduction Card
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = GraphitePanel,
@@ -601,10 +597,6 @@ fun CinematicIntroScreen() {
     }
 }
 
-/**
- * 2. PREMIUM LOADING INTERFACE
- * Custom loading screen with thin metallic silver progress bar and status animations.
- */
 @Composable
 fun CinematicLoadingScreen(progress: Float, statusText: String) {
     Box(
@@ -618,7 +610,6 @@ fun CinematicLoadingScreen(progress: Float, statusText: String) {
             verticalArrangement = Arrangement.Center,
             modifier = Modifier.padding(horizontal = 36.dp)
         ) {
-            // Small minimalist branding
             Box(
                 Modifier
                     .size(72.dp)
@@ -647,7 +638,6 @@ fun CinematicLoadingScreen(progress: Float, statusText: String) {
 
             Spacer(Modifier.height(36.dp))
 
-            // Thin Metallic Silver Progress Bar
             LinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier
@@ -725,130 +715,133 @@ fun PostCardItem(
                 Text(post.body, color = MetallicSilver, fontSize = 13.5.sp, modifier = Modifier.padding(top = 6.dp))
             }
 
-            if (post.media != null) {
+            if (post.mediaUrls.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
-                if (post.kind == "image") {
-                    // Photo Card
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(OledBlack)
-                            .border(1.dp, SubtleBorder, RoundedCornerShape(14.dp))
-                            .clickable { onPhotoClick(post.media) }
-                    ) {
-                        AsyncImage(
-                            model = post.media,
-                            contentDescription = post.title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 180.dp, max = 340.dp)
-                        )
-                        // Metallic Badge Overlay
-                        Surface(
-                            color = OledBlack.copy(alpha = 0.8f),
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(0.8.dp, MetallicSilver),
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(10.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(Icons.Default.ZoomIn, contentDescription = null, tint = PlatinumWhite, modifier = Modifier.size(13.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Full Photo Review", color = PlatinumWhite, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    }
-                } else if (post.kind == "video") {
-                    // Video Card
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(OledBlack)
-                            .border(1.dp, SubtleBorder, RoundedCornerShape(14.dp))
-                            .clickable { onVideoClick(post.media) }
-                    ) {
-                        val videoRequest = remember(post.media) {
-                            ImageRequest.Builder(ctx)
-                                .data(post.media)
-                                .decoderFactory(VideoFrameDecoder.Factory())
-                                .crossfade(true)
-                                .build()
-                        }
-                        AsyncImage(
-                            model = videoRequest,
-                            contentDescription = "Video Thumbnail",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(210.dp)
-                        )
-                        // Dark Overlay & Silver Play Button
+                post.mediaUrls.forEach { mediaUrl ->
+                    val isVideo = mediaUrl.endsWith(".mp4", ignoreCase = true) ||
+                            mediaUrl.endsWith(".webm", ignoreCase = true) ||
+                            mediaUrl.endsWith(".mov", ignoreCase = true)
+
+                    if (!isVideo) {
+                        // Photo Item
+                        Spacer(Modifier.height(6.dp))
                         Box(
                             Modifier
-                                .matchParentSize()
-                                .background(Color.Black.copy(alpha = 0.45f)),
-                            contentAlignment = Alignment.Center
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(OledBlack)
+                                .border(1.dp, SubtleBorder, RoundedCornerShape(14.dp))
+                                .clickable { onPhotoClick(mediaUrl) }
                         ) {
+                            AsyncImage(
+                                model = mediaUrl,
+                                contentDescription = post.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 180.dp, max = 340.dp)
+                            )
                             Surface(
-                                shape = CircleShape,
-                                color = GraphiteElevated,
-                                border = BorderStroke(1.dp, PlatinumWhite),
-                                modifier = Modifier.size(52.dp)
+                                color = OledBlack.copy(alpha = 0.8f),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(0.8.dp, MetallicSilver),
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(10.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.PlayArrow, contentDescription = "Play Video", tint = PlatinumWhite, modifier = Modifier.size(32.dp))
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Default.ZoomIn, contentDescription = null, tint = PlatinumWhite, modifier = Modifier.size(13.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Full Photo Review", color = PlatinumWhite, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
-                        // Video Metallic Badge
-                        Surface(
-                            color = OledBlack.copy(alpha = 0.8f),
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(0.8.dp, MetallicSilver),
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(10.dp)
+                    } else {
+                        // Video Item
+                        Spacer(Modifier.height(6.dp))
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(OledBlack)
+                                .border(1.dp, SubtleBorder, RoundedCornerShape(14.dp))
+                                .clickable { onVideoClick(mediaUrl) }
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            val videoRequest = remember(mediaUrl) {
+                                ImageRequest.Builder(ctx)
+                                    .data(mediaUrl)
+                                    .decoderFactory(VideoFrameDecoder.Factory())
+                                    .crossfade(true)
+                                    .build()
+                            }
+                            AsyncImage(
+                                model = videoRequest,
+                                contentDescription = "Video Thumbnail",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(210.dp)
+                            )
+                            Box(
+                                Modifier
+                                    .matchParentSize()
+                                    .background(Color.Black.copy(alpha = 0.45f)),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Default.Movie, contentDescription = null, tint = PlatinumWhite, modifier = Modifier.size(13.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("In-App Video Review", color = PlatinumWhite, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                Surface(
+                                    shape = CircleShape,
+                                    color = GraphiteElevated,
+                                    border = BorderStroke(1.dp, PlatinumWhite),
+                                    modifier = Modifier.size(52.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.PlayArrow, contentDescription = "Play Video", tint = PlatinumWhite, modifier = Modifier.size(32.dp))
+                                    }
+                                }
+                            }
+                            Surface(
+                                color = OledBlack.copy(alpha = 0.8f),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(0.8.dp, MetallicSilver),
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Default.Movie, contentDescription = null, tint = PlatinumWhite, modifier = Modifier.size(13.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("In-App Video Review", color = PlatinumWhite, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                }
                             }
                         }
-                    }
 
-                    Spacer(Modifier.height(8.dp))
-
-                    // Secondary external player option button
-                    Surface(
-                        onClick = {
-                            runCatching {
-                                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(post.media)))
-                            }
-                        },
-                        shape = RoundedCornerShape(10.dp),
-                        color = GraphiteElevated,
-                        border = BorderStroke(0.8.dp, SubtleBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            Modifier.padding(vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
+                        Spacer(Modifier.height(6.dp))
+                        Surface(
+                            onClick = {
+                                runCatching {
+                                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(mediaUrl)))
+                                }
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            color = GraphiteElevated,
+                            border = BorderStroke(0.8.dp, SubtleBorder),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = TitaniumGray, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Open in External Player", color = TitaniumGray, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                            Row(
+                                Modifier.padding(vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = TitaniumGray, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Open in External Player", color = TitaniumGray, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                            }
                         }
                     }
                 }
@@ -860,9 +853,6 @@ fun PostCardItem(
     }
 }
 
-/**
- * Interactive Full Screen Photo Review Dialog
- */
 @Composable
 fun PhotoViewerDialog(url: String, title: String, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
@@ -924,7 +914,6 @@ fun PhotoViewerDialog(url: String, title: String, onDismiss: () -> Unit) {
                 )
             }
 
-            // Top Control Bar
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -956,7 +945,6 @@ fun PhotoViewerDialog(url: String, title: String, onDismiss: () -> Unit) {
                 }
             }
 
-            // Bottom Tip
             Surface(
                 color = GraphiteElevated.copy(alpha = 0.9f),
                 shape = RoundedCornerShape(12.dp),
@@ -977,9 +965,6 @@ fun PhotoViewerDialog(url: String, title: String, onDismiss: () -> Unit) {
     }
 }
 
-/**
- * In-App Full Screen Video Review Player Dialog using Media3 ExoPlayer.
- */
 @OptIn(UnstableApi::class)
 @Composable
 fun VideoViewerDialog(url: String, title: String, onDismiss: () -> Unit) {
@@ -1022,7 +1007,6 @@ fun VideoViewerDialog(url: String, title: String, onDismiss: () -> Unit) {
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Top Control Overlay
             Row(
                 Modifier
                     .fillMaxWidth()
