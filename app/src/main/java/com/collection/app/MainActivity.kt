@@ -52,6 +52,7 @@ import coil.compose.AsyncImage
 import coil.decode.VideoFrameDecoder
 import coil.request.ImageRequest
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -68,6 +69,7 @@ private val TitaniumGray = Color(0xFF8E8E93)
 private val SubtleBorder = Color(0xFF2C2C30)
 private val PlatinumWhite = Color(0xFFF2F2F7)
 private val DeepGrayText = Color(0xFF636366)
+private val SilverText = Color(0xFFD1D1D6)
 
 private val http = OkHttpClient()
 
@@ -150,11 +152,12 @@ fun CollectionApp() {
         appState = AppState.MAIN
     }
 
-    // Media Review Dialog States
+    // Media Review & Comments Dialog States
     var previewPhotoUrl by remember { mutableStateOf<String?>(null) }
     var previewPhotoTitle by remember { mutableStateOf("") }
     var previewVideoUrl by remember { mutableStateOf<String?>(null) }
     var previewVideoTitle by remember { mutableStateOf("") }
+    var activeCommentsPostId by remember { mutableStateOf<String?>(null) }
 
     val shelves = remember {
         listOf(
@@ -330,7 +333,7 @@ fun CollectionApp() {
 
                                 Spacer(Modifier.weight(1f))
                                 Text(
-                                    "LUXURY EDITION • CLOUD SYNCED",
+                                    "LUXURY EDITION • MEMBER COMMENTS ENABLED",
                                     color = DeepGrayText,
                                     fontSize = 8.5.sp,
                                     letterSpacing = 2.sp,
@@ -432,6 +435,9 @@ fun CollectionApp() {
                                                 onVideoClick = { url ->
                                                     previewVideoUrl = url
                                                     previewVideoTitle = p.title.ifBlank { "Video Review" }
+                                                },
+                                                onCommentClick = {
+                                                    activeCommentsPostId = p.id
                                                 }
                                             )
                                         }
@@ -457,6 +463,14 @@ fun CollectionApp() {
                 url = previewVideoUrl!!,
                 title = previewVideoTitle,
                 onDismiss = { previewVideoUrl = null }
+            )
+        }
+
+        if (activeCommentsPostId != null) {
+            CommentsDialog(
+                postId = activeCommentsPostId!!,
+                serverUrl = base,
+                onDismiss = { activeCommentsPostId = null }
             )
         }
 
@@ -705,7 +719,8 @@ fun FilterChipItem(label: String, selected: Boolean, onClick: () -> Unit) {
 fun PostCardItem(
     post: Post,
     onPhotoClick: (String) -> Unit,
-    onVideoClick: (String) -> Unit
+    onVideoClick: (String) -> Unit,
+    onCommentClick: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(18.dp),
@@ -730,14 +745,236 @@ fun PostCardItem(
                 )
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(color = SubtleBorder.copy(alpha = 0.5f))
+            Spacer(Modifier.height(4.dp))
+
+            // Discussion & Comments Button
+            Surface(
+                onClick = onCommentClick,
+                shape = RoundedCornerShape(10.dp),
+                color = GraphiteElevated,
+                border = BorderStroke(0.8.dp, SubtleBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(Icons.Default.ChatBubbleOutline, contentDescription = null, tint = MetallicSilver, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Member Comments & Discussion", color = PlatinumWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            Spacer(Modifier.height(6.dp))
             Text(post.date.take(16).replace("T", " "), color = DeepGrayText, fontSize = 10.sp)
         }
     }
 }
 
 /**
- * Telegram-Style Media Album Grid (Groups photos & videos into an exquisite mosaic grid)
+ * Member Comments Dialog
+ */
+@Composable
+fun CommentsDialog(postId: String, serverUrl: String, onDismiss: () -> Unit) {
+    var comments by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var authorInput by remember { mutableStateOf("") }
+    var bodyInput by remember { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf("") }
+
+    suspend fun loadComments() {
+        try {
+            val u = serverUrl.trimEnd('/') + "/posts/$postId/comments"
+            val jsonStr = withContext(Dispatchers.IO) {
+                http.newCall(Request.Builder().url(u).build()).execute().use { r ->
+                    if (r.isSuccessful) r.body?.string() ?: "{}" else "{}"
+                }
+            }
+            val arr = JSONObject(jsonStr).optJSONArray("items")
+            val list = buildList {
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        add(arr.getJSONObject(i))
+                    }
+                }
+            }
+            comments = list
+        } catch (e: Exception) {
+            comments = emptyList()
+        }
+    }
+
+    LaunchedEffect(postId) {
+        loadComments()
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.925f)
+                .fillMaxHeight(0.8f)
+                .clip(RoundedCornerShape(22.dp)),
+            color = GraphitePanel,
+            border = BorderStroke(1.dp, SubtleBorder)
+        ) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(20.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.ChatBubble, contentDescription = null, tint = MetallicSilver, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text("Member Comments", color = PlatinumWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = "Close", tint = PlatinumWhite)
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                HorizontalDivider(color = SubtleBorder)
+                Spacer(Modifier.height(12.dp))
+
+                if (comments.isEmpty()) {
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("No comments yet. Be the first to share your thoughts!", color = TitaniumGray, fontSize = 13.sp, textAlign = TextAlign.Center)
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(comments, key = { it.optString("id") }) { c ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = GraphiteElevated,
+                                border = BorderStroke(0.8.dp, SubtleBorder),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(c.optString("author").ifBlank { "Member" }, color = PlatinumWhite, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        Text(c.optString("created_at").take(16).replace("T", " "), color = DeepGrayText, fontSize = 10.sp)
+                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(c.optString("body"), color = SilverText, fontSize = 13.5.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                HorizontalDivider(color = SubtleBorder)
+                Spacer(Modifier.height(12.dp))
+
+                Column(Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = authorInput,
+                        onValueChange = { authorInput = it },
+                        singleLine = true,
+                        placeholder = { Text("Your Name (optional)", color = TitaniumGray) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = PlatinumWhite,
+                            unfocusedTextColor = MetallicSilver,
+                            focusedBorderColor = MetallicSilver,
+                            unfocusedBorderColor = SubtleBorder
+                        )
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = bodyInput,
+                        onValueChange = { bodyInput = it },
+                        placeholder = { Text("Write a comment...", color = TitaniumGray) },
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 3,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = PlatinumWhite,
+                            unfocusedTextColor = MetallicSilver,
+                            focusedBorderColor = MetallicSilver,
+                            unfocusedBorderColor = SubtleBorder
+                        )
+                    )
+                    if (errorMessage.isNotBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(errorMessage, color = Color(0xFFE57373), fontSize = 11.sp)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Button(
+                        onClick = {
+                            if (bodyInput.isBlank()) {
+                                errorMessage = "Comment cannot be empty"
+                                return@Button
+                            }
+                            sending = true
+                            errorMessage = ""
+                            kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+                                try {
+                                    val client = OkHttpClient()
+                                    val formBody = okhttp3.FormBody.Builder()
+                                        .add("author", authorInput.ifBlank { "Member" })
+                                        .add("body", bodyInput)
+                                        .build()
+                                    val req = Request.Builder()
+                                        .url(serverUrl.trimEnd('/') + "/posts/$postId/comments")
+                                        .post(formBody)
+                                        .build()
+                                    client.newCall(req).execute().use { r ->
+                                        if (r.isSuccessful) {
+                                            withContext(Dispatchers.Main) {
+                                                bodyInput = ""
+                                                sending = false
+                                                loadComments()
+                                            }
+                                        } else {
+                                            withContext(Dispatchers.Main) {
+                                                sending = false
+                                                errorMessage = "Failed to post comment"
+                                            }
+                                        }
+                                    }
+                                } catch (e: Exception) {
+                                    withContext(Dispatchers.Main) {
+                                        sending = false
+                                        errorMessage = e.message ?: "Connection error"
+                                    }
+                                }
+                            }
+                        },
+                        enabled = !sending,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MetallicSilver, contentColor = OledBlack),
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) {
+                        if (sending) {
+                            CircularProgressIndicator(color = OledBlack, modifier = Modifier.size(20.dp))
+                        } else {
+                            Text("POST COMMENT", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Telegram-Style Media Album Grid
  */
 @Composable
 fun TelegramMediaAlbumGrid(
