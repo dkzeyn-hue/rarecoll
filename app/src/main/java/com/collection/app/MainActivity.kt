@@ -69,6 +69,7 @@ private val TitaniumGray = Color(0xFF8E8E93)
 private val SubtleBorder = Color(0xFF2C2C30)
 private val PlatinumWhite = Color(0xFFF2F2F7)
 private val DeepGrayText = Color(0xFF636366)
+private val SilverText = Color(0xFFD1D1D6)
 
 private val http = OkHttpClient()
 
@@ -77,7 +78,8 @@ data class Shelf(
     val title: String,
     val sub: String,
     val symbol: String,
-    val accent: Color
+    val accent: Color,
+    val isChat: Boolean = false
 )
 
 data class Post(
@@ -87,6 +89,13 @@ data class Post(
     val kind: String,
     val media: String?,
     val mediaUrls: List<String>,
+    val date: String
+)
+
+data class ChatMessage(
+    val id: String,
+    val author: String,
+    val body: String,
     val date: String
 )
 
@@ -163,7 +172,9 @@ fun CollectionApp() {
         listOf(
             Shelf("rare", "Rare Collection", "Curated photos, videos and posts", "✦", MetallicSilver),
             Shelf("gang", "Gang", "Photos, videos and written posts", "◈", PlatinumWhite),
-            Shelf("night", "ညဉ့်ငှက်နဲ့လူပျို", "Photos, videos and written posts", "☾", TitaniumGray)
+            Shelf("night", "ညဉ့်ငှက်နဲ့လူပျို", "Photos, videos and written posts", "☾", TitaniumGray),
+            Shelf("htankyaml", "Htan Kya Ml", "Live member chat & discussion room", "💬", MetallicSilver, isChat = true),
+            Shelf("community", "Community Lounge", "General announcements & updates", "🌐", PlatinumWhite)
         )
     }
 
@@ -224,15 +235,18 @@ fun CollectionApp() {
 
     LaunchedEffect(selected?.id, base, searchQuery) {
         val s = selected ?: return@LaunchedEffect
-        refresh(s.id)
+        if (!s.isChat) {
+            refresh(s.id)
+        }
     }
 
-    // Auto-refresh timer every 15s
     LaunchedEffect(selected?.id, base) {
         val s = selected ?: return@LaunchedEffect
-        while (true) {
-            delay(15000)
-            refresh(s.id)
+        if (!s.isChat) {
+            while (true) {
+                delay(15000)
+                refresh(s.id)
+            }
         }
     }
 
@@ -269,7 +283,7 @@ fun CollectionApp() {
                                 Row(
                                     Modifier
                                         .fillMaxWidth()
-                                        .padding(top = 22.dp, bottom = 30.dp),
+                                        .padding(top = 22.dp, bottom = 26.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(Modifier.weight(1f)) {
@@ -293,192 +307,218 @@ fun CollectionApp() {
                                     }
                                 }
 
-                                Text("EXPLORE", color = MetallicSilver, fontSize = 9.5.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
+                                Text("EXPLORE CHANNELS", color = MetallicSilver, fontSize = 9.5.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
                                 Text(
-                                    "Choose your collection",
+                                    "Choose your channel",
                                     color = PlatinumWhite,
                                     fontSize = 25.sp,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(top = 6.dp, bottom = 22.dp)
+                                    modifier = Modifier.padding(top = 6.dp, bottom = 18.dp)
                                 )
 
-                                shelves.forEach { s ->
-                                    Surface(
-                                        onClick = { selected = s },
-                                        shape = RoundedCornerShape(22.dp),
-                                        color = GraphitePanel,
-                                        border = BorderStroke(1.dp, Brush.linearGradient(listOf(SubtleBorder, OledBlack))),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(112.dp)
-                                    ) {
-                                        Row(
-                                            Modifier.padding(18.dp),
-                                            verticalAlignment = Alignment.CenterVertically
+                                LazyColumn(
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(bottom = 20.dp)
+                                ) {
+                                    items(shelves) { s ->
+                                        Surface(
+                                            onClick = { selected = s },
+                                            shape = RoundedCornerShape(20.dp),
+                                            color = GraphitePanel,
+                                            border = BorderStroke(1.dp, Brush.linearGradient(listOf(SubtleBorder, OledBlack))),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(96.dp)
                                         ) {
-                                            Box(
-                                                Modifier
-                                                    .size(56.dp)
-                                                    .clip(RoundedCornerShape(18.dp))
-                                                    .background(GraphiteElevated)
-                                                    .border(1.dp, SubtleBorder, RoundedCornerShape(18.dp)),
-                                                contentAlignment = Alignment.Center
+                                            Row(
+                                                Modifier.padding(16.dp),
+                                                verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Text(s.symbol, color = MetallicSilver, fontSize = 28.sp)
+                                                Box(
+                                                    Modifier
+                                                        .size(48.dp)
+                                                        .clip(RoundedCornerShape(16.dp))
+                                                        .background(GraphiteElevated)
+                                                        .border(1.dp, SubtleBorder, RoundedCornerShape(16.dp)),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(s.symbol, color = MetallicSilver, fontSize = 24.sp)
+                                                }
+                                                Spacer(Modifier.width(16.dp))
+                                                Column(Modifier.weight(1f)) {
+                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        Text(s.title, color = PlatinumWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                                        if (s.isChat) {
+                                                            Spacer(Modifier.width(8.dp))
+                                                            Surface(
+                                                                color = MetallicSilver.copy(alpha = 0.2f),
+                                                                shape = RoundedCornerShape(6.dp)
+                                                            ) {
+                                                                Text("LIVE CHAT", color = MetallicSilver, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                                            }
+                                                        }
+                                                    }
+                                                    Spacer(Modifier.height(3.dp))
+                                                    Text(s.sub, color = TitaniumGray, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                }
+                                                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MetallicSilver)
                                             }
-                                            Spacer(Modifier.width(16.dp))
-                                            Column(Modifier.weight(1f)) {
-                                                Text(s.title, color = PlatinumWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                                                Spacer(Modifier.height(4.dp))
-                                                Text(s.sub, color = TitaniumGray, fontSize = 11.sp)
-                                            }
-                                            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MetallicSilver)
                                         }
                                     }
-                                    Spacer(Modifier.height(14.dp))
                                 }
 
-                                Spacer(Modifier.weight(1f))
                                 Text(
-                                    "LUXURY EDITION • HIGH PERFORMANCE 1.7",
+                                    "HTAN KYA ML CHAT ENABLED • OTHERS READ-ONLY",
                                     color = DeepGrayText,
                                     fontSize = 8.5.sp,
                                     letterSpacing = 2.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier
                                         .align(Alignment.CenterHorizontally)
-                                        .padding(bottom = 24.dp)
+                                        .padding(bottom = 16.dp)
                                 )
                             }
                         } else {
                             val s = selected!!
-                            Column(
-                                Modifier
-                                    .fillMaxSize()
-                                    .background(OledBlack)
-                                    .statusBarsPadding()
-                                    .padding(horizontal = 18.dp)
-                            ) {
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 10.dp, bottom = 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    IconButton(onClick = { selected = null }) {
-                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = PlatinumWhite)
-                                    }
-                                    Column(Modifier.weight(1f)) {
-                                        Text(s.title, color = PlatinumWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                                        Text("COLLECTION FEED", color = TitaniumGray, fontSize = 9.sp, letterSpacing = 2.sp)
-                                    }
-                                    IconButton(onClick = {
-                                        coroutineScope.launch {
-                                            refresh(s.id)
-                                        }
-                                    }) {
-                                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = MetallicSilver)
-                                    }
-                                    IconButton(onClick = { settings = true }) {
-                                        Icon(Icons.Default.Settings, contentDescription = "Settings", tint = MetallicSilver)
-                                    }
-                                }
-
-                                // Search Bar
-                                OutlinedTextField(
-                                    value = searchQuery,
-                                    onValueChange = { searchQuery = it },
-                                    singleLine = true,
-                                    placeholder = { Text("Search collection posts...", color = TitaniumGray) },
-                                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = TitaniumGray) },
-                                    trailingIcon = {
-                                        if (searchQuery.isNotBlank()) {
-                                            IconButton(onClick = { searchQuery = "" }) {
-                                                Icon(Icons.Default.Clear, contentDescription = "Clear", tint = TitaniumGray)
-                                            }
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedTextColor = PlatinumWhite,
-                                        unfocusedTextColor = MetallicSilver,
-                                        focusedBorderColor = MetallicSilver,
-                                        unfocusedBorderColor = SubtleBorder,
-                                        focusedContainerColor = GraphitePanel,
-                                        unfocusedContainerColor = GraphitePanel
-                                    )
+                            if (s.isChat) {
+                                // Live Chat Room for Htan Kya Ml
+                                HtanKyaMlChatScreen(
+                                    channelTitle = s.title,
+                                    serverUrl = base,
+                                    prefs = prefs,
+                                    onBack = { selected = null },
+                                    onOpenSettings = { settings = true }
                                 )
-
-                                Spacer(Modifier.height(12.dp))
-
-                                Surface(
-                                    shape = RoundedCornerShape(18.dp),
-                                    color = GraphitePanel,
-                                    border = BorderStroke(1.dp, SubtleBorder),
-                                    modifier = Modifier.fillMaxWidth()
+                            } else {
+                                // Standard Read-Only Feed
+                                Column(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .background(OledBlack)
+                                        .statusBarsPadding()
+                                        .padding(horizontal = 18.dp)
                                 ) {
                                     Row(
-                                        Modifier.padding(16.dp),
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 10.dp, bottom = 14.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(s.symbol, color = MetallicSilver, fontSize = 28.sp)
-                                        Spacer(Modifier.width(14.dp))
-                                        Column {
-                                            Text("Latest updates", color = PlatinumWhite, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                            Text("Posts published by admins", color = TitaniumGray, fontSize = 11.sp)
+                                        IconButton(onClick = { selected = null }) {
+                                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = PlatinumWhite)
                                         }
-                                    }
-                                }
-
-                                Spacer(Modifier.height(14.dp))
-
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = 10.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    FilterChipItem("All (${posts.size})", mediaFilter == MediaFilter.ALL) { mediaFilter = MediaFilter.ALL }
-                                    FilterChipItem("Photos (${posts.count { p -> p.mediaUrls.any { !isVideoUrl(it) } || p.kind == "image" }})", mediaFilter == MediaFilter.PHOTOS) { mediaFilter = MediaFilter.PHOTOS }
-                                    FilterChipItem("Videos (${posts.count { p -> p.mediaUrls.any { isVideoUrl(it) } || p.kind == "video" }})", mediaFilter == MediaFilter.VIDEOS) { mediaFilter = MediaFilter.VIDEOS }
-                                }
-
-                                if (filteredPosts.isEmpty()) {
-                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            if (busy) {
-                                                CircularProgressIndicator(color = MetallicSilver, modifier = Modifier.size(32.dp))
-                                            } else {
-                                                Icon(Icons.Default.Collections, contentDescription = null, tint = TitaniumGray, modifier = Modifier.size(42.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(s.title, color = PlatinumWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                            Text("CHANNEL FEED", color = TitaniumGray, fontSize = 9.sp, letterSpacing = 2.sp)
+                                        }
+                                        IconButton(onClick = {
+                                            coroutineScope.launch {
+                                                refresh(s.id)
                                             }
-                                            Spacer(Modifier.height(12.dp))
-                                            Text(
-                                                if (message.isNotBlank()) message else "No content matches your search.",
-                                                color = PlatinumWhite,
-                                                fontSize = 13.5.sp,
-                                                fontWeight = FontWeight.Medium
-                                            )
+                                        }) {
+                                            Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = MetallicSilver)
+                                        }
+                                        IconButton(onClick = { settings = true }) {
+                                            Icon(Icons.Default.Settings, contentDescription = "Settings", tint = MetallicSilver)
                                         }
                                     }
-                                } else {
-                                    LazyColumn(
-                                        contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
-                                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                                    ) {
-                                        items(filteredPosts, key = { it.id }) { p ->
-                                            PostCardItem(
-                                                post = p,
-                                                onPhotoClick = { url ->
-                                                    previewPhotoUrl = url
-                                                    previewPhotoTitle = p.title.ifBlank { "Photo Review" }
-                                                },
-                                                onVideoClick = { url ->
-                                                    previewVideoUrl = url
-                                                    previewVideoTitle = p.title.ifBlank { "Video Review" }
+
+                                    OutlinedTextField(
+                                        value = searchQuery,
+                                        onValueChange = { searchQuery = it },
+                                        singleLine = true,
+                                        placeholder = { Text("Search channel posts...", color = TitaniumGray) },
+                                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = TitaniumGray) },
+                                        trailingIcon = {
+                                            if (searchQuery.isNotBlank()) {
+                                                IconButton(onClick = { searchQuery = "" }) {
+                                                    Icon(Icons.Default.Clear, contentDescription = "Clear", tint = TitaniumGray)
                                                 }
-                                            )
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedTextColor = PlatinumWhite,
+                                            unfocusedTextColor = MetallicSilver,
+                                            focusedBorderColor = MetallicSilver,
+                                            unfocusedBorderColor = SubtleBorder,
+                                            focusedContainerColor = GraphitePanel,
+                                            unfocusedContainerColor = GraphitePanel
+                                        )
+                                    )
+
+                                    Spacer(Modifier.height(12.dp))
+
+                                    Surface(
+                                        shape = RoundedCornerShape(18.dp),
+                                        color = GraphitePanel,
+                                        border = BorderStroke(1.dp, SubtleBorder),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            Modifier.padding(16.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(s.symbol, color = MetallicSilver, fontSize = 28.sp)
+                                            Spacer(Modifier.width(14.dp))
+                                            Column {
+                                                Text("Latest updates", color = PlatinumWhite, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                                Text("Posts published by admins", color = TitaniumGray, fontSize = 11.sp)
+                                            }
+                                        }
+                                    }
+
+                                    Spacer(Modifier.height(14.dp))
+
+                                    Row(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(bottom = 10.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        FilterChipItem("All (${posts.size})", mediaFilter == MediaFilter.ALL) { mediaFilter = MediaFilter.ALL }
+                                        FilterChipItem("Photos (${posts.count { p -> p.mediaUrls.any { !isVideoUrl(it) } || p.kind == "image" }})", mediaFilter == MediaFilter.PHOTOS) { mediaFilter = MediaFilter.PHOTOS }
+                                        FilterChipItem("Videos (${posts.count { p -> p.mediaUrls.any { isVideoUrl(it) } || p.kind == "video" }})", mediaFilter == MediaFilter.VIDEOS) { mediaFilter = MediaFilter.VIDEOS }
+                                    }
+
+                                    if (filteredPosts.isEmpty()) {
+                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                if (busy) {
+                                                    CircularProgressIndicator(color = MetallicSilver, modifier = Modifier.size(32.dp))
+                                                } else {
+                                                    Icon(Icons.Default.Collections, contentDescription = null, tint = TitaniumGray, modifier = Modifier.size(42.dp))
+                                                }
+                                                Spacer(Modifier.height(12.dp))
+                                                Text(
+                                                    if (message.isNotBlank()) message else "No content matches your search.",
+                                                    color = PlatinumWhite,
+                                                    fontSize = 13.5.sp,
+                                                    fontWeight = FontWeight.Medium
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        LazyColumn(
+                                            contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
+                                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                                        ) {
+                                            items(filteredPosts, key = { it.id }) { p ->
+                                                PostCardItem(
+                                                    post = p,
+                                                    onPhotoClick = { url ->
+                                                        previewPhotoUrl = url
+                                                        previewPhotoTitle = p.title.ifBlank { "Photo Review" }
+                                                    },
+                                                    onVideoClick = { url ->
+                                                        previewVideoUrl = url
+                                                        previewVideoTitle = p.title.ifBlank { "Video Review" }
+                                                    }
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -528,7 +568,7 @@ fun CollectionApp() {
                             )
                         )
                         Spacer(Modifier.height(8.dp))
-                        Text("Members are read-only. Admin uploads are managed at /panel in a browser.", color = TitaniumGray, fontSize = 11.sp)
+                        Text("Admin uploads managed at /panel. Htan Kya Ml allows member chat.", color = TitaniumGray, fontSize = 11.sp)
                     }
                 },
                 confirmButton = {
@@ -547,6 +587,265 @@ fun CollectionApp() {
                 }
             )
         }
+    }
+}
+
+/**
+ * Htan Kya Ml Live Chat Room Screen (Members can chat and pick their name)
+ */
+@Composable
+fun HtanKyaMlChatScreen(
+    channelTitle: String,
+    serverUrl: String,
+    prefs: android.content.SharedPreferences,
+    onBack: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    var myName by remember { mutableStateOf(prefs.getString("chat_username", "") ?: "") }
+    var namePrompt by remember { mutableStateOf(myName.isBlank()) }
+    var tempName by remember { mutableStateOf("") }
+    var messages by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
+    var inputMessage by remember { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
+
+    suspend fun loadMessages() {
+        try {
+            val u = serverUrl.trimEnd('/') + "/channels/htankyaml/chat"
+            val jsonStr = withContext(Dispatchers.IO) {
+                http.newCall(Request.Builder().url(u).build()).execute().use { r ->
+                    if (r.isSuccessful) r.body?.string() ?: "{}" else "{}"
+                }
+            }
+            val arr = JSONObject(jsonStr).optJSONArray("items")
+            val list = buildList {
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val o = arr.getJSONObject(i)
+                        add(
+                            ChatMessage(
+                                id = o.optString("id"),
+                                author = o.optString("author"),
+                                body = o.optString("body"),
+                                date = o.optString("created_at")
+                            )
+                        )
+                    }
+                }
+            }
+            messages = list
+        } catch (e: Exception) {
+            // ignore network polling error silently
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            loadMessages()
+            delay(3000)
+        }
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(OledBlack)
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp)
+    ) {
+        // Header
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 10.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = PlatinumWhite)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(channelTitle, color = PlatinumWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(if (myName.isNotBlank()) "Chatting as: $myName" else "Pick a name to chat", color = MetallicSilver, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            }
+            IconButton(onClick = { namePrompt = true }) {
+                Icon(Icons.Default.Edit, contentDescription = "Change Name", tint = MetallicSilver)
+            }
+            IconButton(onClick = onOpenSettings) {
+                Icon(Icons.Default.Settings, contentDescription = "Settings", tint = MetallicSilver)
+            }
+        }
+
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = GraphitePanel,
+            border = BorderStroke(1.dp, SubtleBorder),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+        ) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Chat, contentDescription = null, tint = MetallicSilver, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text("Htan Kya Ml Live Chat", color = PlatinumWhite, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                    Text("Chatting is allowed only in this channel. Be respectful.", color = TitaniumGray, fontSize = 11.sp)
+                }
+            }
+        }
+
+        // Messages List
+        if (messages.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text("No chat messages yet. Say hello!", color = TitaniumGray, fontSize = 13.sp)
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 10.dp)
+            ) {
+                items(messages, key = { it.id }) { m ->
+                    val isMe = m.author == myName
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = if (isMe) Alignment.End else Alignment.Start
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isMe) GraphiteElevated else GraphitePanel,
+                            border = BorderStroke(0.8.dp, if (isMe) MetallicSilver else SubtleBorder),
+                            modifier = Modifier.widthIn(max = 280.dp)
+                        ) {
+                            Column(Modifier.padding(10.dp)) {
+                                Text(
+                                    m.author,
+                                    color = if (isMe) MetallicSilver else PlatinumWhite,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(m.body, color = SilverText, fontSize = 13.5.sp)
+                            }
+                        }
+                        Text(
+                            m.date.take(16).replace("T", " "),
+                            color = DeepGrayText,
+                            fontSize = 8.5.sp,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Input Bar
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = GraphitePanel,
+            border = BorderStroke(1.dp, SubtleBorder),
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(bottom = 16.dp, top = 8.dp)
+        ) {
+            Row(
+                Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = inputMessage,
+                    onValueChange = { inputMessage = it },
+                    placeholder = { Text(if (myName.isNotBlank()) "Type a message..." else "Pick a name first...", color = TitaniumGray) },
+                    modifier = Modifier.weight(1f),
+                    maxLines = 3,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = PlatinumWhite,
+                        unfocusedTextColor = MetallicSilver,
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent
+                    )
+                )
+                IconButton(
+                    onClick = {
+                        if (myName.isBlank()) {
+                            namePrompt = true
+                            return@IconButton
+                        }
+                        if (inputMessage.isBlank()) return@IconButton
+                        val textToSend = inputMessage
+                        inputMessage = ""
+                        sending = true
+                        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+                            try {
+                                val client = OkHttpClient()
+                                val formBody = okhttp3.FormBody.Builder()
+                                    .add("author", myName)
+                                    .add("body", textToSend)
+                                    .build()
+                                val req = Request.Builder()
+                                    .url(serverUrl.trimEnd('/') + "/channels/htankyaml/chat")
+                                    .post(formBody)
+                                    .build()
+                                client.newCall(req).execute().use { r ->
+                                    if (r.isSuccessful) {
+                                        loadMessages()
+                                    }
+                                }
+                            } catch (e: Exception) {
+                                // ignore
+                            } finally {
+                                sending = false
+                            }
+                        }
+                    }
+                ) {
+                    if (sending) {
+                        CircularProgressIndicator(color = MetallicSilver, modifier = Modifier.size(20.dp))
+                    } else {
+                        Icon(Icons.Default.Send, contentDescription = "Send", tint = MetallicSilver)
+                    }
+                }
+            }
+        }
+    }
+
+    // Name Picker Dialog
+    if (namePrompt) {
+        AlertDialog(
+            onDismissRequest = { if (myName.isNotBlank()) namePrompt = false },
+            containerColor = GraphiteElevated,
+            title = { Text("Choose Your Chat Name", color = PlatinumWhite, fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text("Enter a display name so others in Htan Kya Ml know who you are:", color = TitaniumGray, fontSize = 12.sp)
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = tempName,
+                        onValueChange = { tempName = it },
+                        singleLine = true,
+                        placeholder = { Text("e.g. Mg Mg", color = TitaniumGray) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = PlatinumWhite,
+                            unfocusedTextColor = MetallicSilver,
+                            focusedBorderColor = MetallicSilver,
+                            unfocusedBorderColor = SubtleBorder
+                        )
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (tempName.isNotBlank()) {
+                            myName = tempName.trim()
+                            prefs.edit().putString("chat_username", myName).apply()
+                            namePrompt = false
+                        }
+                    }
+                ) {
+                    Text("START CHATTING", color = MetallicSilver, fontWeight = FontWeight.Bold)
+                }
+            }
+        )
     }
 }
 
