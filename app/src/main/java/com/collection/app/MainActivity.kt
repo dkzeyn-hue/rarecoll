@@ -87,7 +87,7 @@ data class Shelf(
     val symbol: String,
     val accent: Color,
     val isChat: Boolean = false,
-    val allowMemberVideo: Boolean = false
+    val allowMemberMedia: Boolean = false
 )
 
 data class Post(
@@ -175,17 +175,17 @@ fun CollectionApp() {
     var previewVideoUrl by remember { mutableStateOf<String?>(null) }
     var previewVideoTitle by remember { mutableStateOf("") }
 
-    // Community Member Video Upload States
-    var pendingVideoUri by remember { mutableStateOf<Uri?>(null) }
+    // Community Member Media Upload States
+    var pendingMediaUri by remember { mutableStateOf<Uri?>(null) }
     var uploadDialogVisible by remember { mutableStateOf(false) }
-    var memberVideoTitle by remember { mutableStateOf("") }
-    var memberVideoBody by remember { mutableStateOf("") }
-    var uploadingVideo by remember { mutableStateOf(false) }
+    var memberMediaTitle by remember { mutableStateOf("") }
+    var memberMediaBody by remember { mutableStateOf("") }
+    var uploadingMedia by remember { mutableStateOf(false) }
     var uploadErrorMsg by remember { mutableStateOf("") }
 
-    val videoPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    val mediaPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
-            pendingVideoUri = uri
+            pendingMediaUri = uri
             uploadDialogVisible = true
         }
     }
@@ -196,7 +196,7 @@ fun CollectionApp() {
             Shelf("gang", "Gang", "Photos, videos and written posts", "◈", PlatinumWhite),
             Shelf("night", "ညဉ့်ငှက်နဲ့လူပျို", "Photos, videos and written posts", "☾", TitaniumGray),
             Shelf("htankyaml", "Htan Kya Ml", "Live member chat & discussion room", "💬", MetallicSilver, isChat = true),
-            Shelf("community", "Community Lounge", "Post videos directly to community", "🌐", PlatinumWhite, allowMemberVideo = true)
+            Shelf("community", "Community Lounge", "Share photos & videos directly to community", "🌐", PlatinumWhite, allowMemberMedia = true)
         )
     }
 
@@ -378,13 +378,13 @@ fun CollectionApp() {
                                                             ) {
                                                                 Text("LIVE CHAT", color = MetallicSilver, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                                                             }
-                                                        } else if (s.allowMemberVideo) {
+                                                        } else if (s.allowMemberMedia) {
                                                             Spacer(Modifier.width(8.dp))
                                                             Surface(
                                                                 color = PlatinumWhite.copy(alpha = 0.2f),
                                                                 shape = RoundedCornerShape(6.dp)
                                                             ) {
-                                                                Text("MEMBER VIDEO", color = PlatinumWhite, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                                                Text("MEMBER MEDIA", color = PlatinumWhite, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                                                             }
                                                         }
                                                     }
@@ -398,7 +398,7 @@ fun CollectionApp() {
                                 }
 
                                 Text(
-                                    "COMMUNITY LOUNGE ALLOWS MEMBER VIDEO UPLOADS",
+                                    "COMMUNITY LOUNGE ALLOWS MEMBER PHOTO & VIDEO UPLOADS",
                                     color = DeepGrayText,
                                     fontSize = 8.5.sp,
                                     letterSpacing = 2.sp,
@@ -451,10 +451,10 @@ fun CollectionApp() {
                                         }
                                     }
 
-                                    // Community Member Video Upload Action Card
-                                    if (s.allowMemberVideo) {
+                                    // Community Member Photo & Video Upload Action Card
+                                    if (s.allowMemberMedia) {
                                         Surface(
-                                            onClick = { videoPickerLauncher.launch("video/*") },
+                                            onClick = { mediaPickerLauncher.launch("*/*") },
                                             shape = RoundedCornerShape(16.dp),
                                             color = GraphiteElevated,
                                             border = BorderStroke(1.dp, MetallicSilver),
@@ -472,12 +472,12 @@ fun CollectionApp() {
                                                         .background(MetallicSilver.copy(alpha = 0.2f), CircleShape),
                                                     contentAlignment = Alignment.Center
                                                 ) {
-                                                    Icon(Icons.Default.VideoCall, contentDescription = null, tint = PlatinumWhite, modifier = Modifier.size(24.dp))
+                                                    Icon(Icons.Default.PermMedia, contentDescription = null, tint = PlatinumWhite, modifier = Modifier.size(24.dp))
                                                 }
                                                 Spacer(Modifier.width(14.dp))
                                                 Column(Modifier.weight(1f)) {
-                                                    Text("Share Video in Community", color = PlatinumWhite, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                                    Text("Upload video directly from your device (Up to 500MB)", color = TitaniumGray, fontSize = 11.sp)
+                                                    Text("Share Photo or Video", color = PlatinumWhite, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                                    Text("Upload media directly to community (Up to 500MB)", color = TitaniumGray, fontSize = 11.sp)
                                                 }
                                                 Icon(Icons.Default.AddCircle, contentDescription = null, tint = MetallicSilver)
                                             }
@@ -559,21 +559,21 @@ fun CollectionApp() {
             )
         }
 
-        // Member Video Upload Dialog
-        if (uploadDialogVisible && pendingVideoUri != null) {
+        // Member Media Upload Dialog
+        if (uploadDialogVisible && pendingMediaUri != null) {
             AlertDialog(
-                onDismissRequest = { if (!uploadingVideo) uploadDialogVisible = false },
+                onDismissRequest = { if (!uploadingMedia) uploadDialogVisible = false },
                 containerColor = GraphiteElevated,
-                title = { Text("Share Video in Community", color = PlatinumWhite, fontWeight = FontWeight.Bold) },
+                title = { Text("Share Media in Community", color = PlatinumWhite, fontWeight = FontWeight.Bold) },
                 text = {
                     Column {
-                        Text("Add a title and description for your community video:", color = TitaniumGray, fontSize = 12.sp)
+                        Text("Add a title and description for your community post:", color = TitaniumGray, fontSize = 12.sp)
                         Spacer(Modifier.height(10.dp))
                         OutlinedTextField(
-                            value = memberVideoTitle,
-                            onValueChange = { memberVideoTitle = it },
+                            value = memberMediaTitle,
+                            onValueChange = { memberMediaTitle = it },
                             singleLine = true,
-                            placeholder = { Text("Video title...", color = TitaniumGray) },
+                            placeholder = { Text("Post title...", color = TitaniumGray) },
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = PlatinumWhite,
                                 unfocusedTextColor = MetallicSilver,
@@ -583,9 +583,9 @@ fun CollectionApp() {
                         )
                         Spacer(Modifier.height(8.dp))
                         OutlinedTextField(
-                            value = memberVideoBody,
-                            onValueChange = { memberVideoBody = it },
-                            placeholder = { Text("Write something about this video...", color = TitaniumGray) },
+                            value = memberMediaBody,
+                            onValueChange = { memberMediaBody = it },
+                            placeholder = { Text("Write something about this media...", color = TitaniumGray) },
                             maxLines = 3,
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = PlatinumWhite,
@@ -603,24 +603,26 @@ fun CollectionApp() {
                 confirmButton = {
                     Button(
                         onClick = {
-                            uploadingVideo = true
+                            uploadingMedia = true
                             uploadErrorMsg = ""
                             coroutineScope.launch(Dispatchers.IO) {
                                 try {
-                                    val uri = pendingVideoUri!!
+                                    val uri = pendingMediaUri!!
+                                    val mimeType = ctx.contentResolver.getType(uri) ?: "image/jpeg"
+                                    val ext = if (mimeType.contains("video") || uri.toString().endsWith(".mp4", ignoreCase = true) || uri.toString().endsWith(".mov", ignoreCase = true)) "mp4" else "jpg"
                                     val inputStream = ctx.contentResolver.openInputStream(uri)
-                                    val tempFile = File(ctx.cacheDir, "upload_${System.currentTimeMillis()}.mp4")
+                                    val tempFile = File(ctx.cacheDir, "upload_${System.currentTimeMillis()}.$ext")
                                     val outputStream = FileOutputStream(tempFile)
                                     inputStream?.copyTo(outputStream)
                                     inputStream?.close()
                                     outputStream.close()
 
-                                    val requestFile = tempFile.asRequestBody("video/mp4".toMediaTypeOrNull())
+                                    val requestFile = tempFile.asRequestBody(mimeType.toMediaTypeOrNull())
                                     val body = MultipartBody.Builder()
                                         .setType(MultipartBody.FORM)
                                         .addFormDataPart("collection_id", "community")
-                                        .addFormDataPart("title", memberVideoTitle)
-                                        .addFormDataPart("body", memberVideoBody)
+                                        .addFormDataPart("title", memberMediaTitle)
+                                        .addFormDataPart("body", memberMediaBody)
                                         .addFormDataPart("upload", tempFile.name, requestFile)
                                         .build()
 
@@ -632,41 +634,41 @@ fun CollectionApp() {
                                     http.newCall(req).execute().use { r ->
                                         if (r.isSuccessful) {
                                             withContext(Dispatchers.Main) {
-                                                uploadingVideo = false
+                                                uploadingMedia = false
                                                 uploadDialogVisible = false
-                                                pendingVideoUri = null
-                                                memberVideoTitle = ""
-                                                memberVideoBody = ""
+                                                pendingMediaUri = null
+                                                memberMediaTitle = ""
+                                                memberMediaBody = ""
                                                 refresh("community")
                                             }
                                         } else {
                                             withContext(Dispatchers.Main) {
-                                                uploadingVideo = false
+                                                uploadingMedia = false
                                                 uploadErrorMsg = "Upload failed (${r.code})"
                                             }
                                         }
                                     }
                                 } catch (e: Exception) {
                                     withContext(Dispatchers.Main) {
-                                        uploadingVideo = false
+                                        uploadingMedia = false
                                         uploadErrorMsg = e.message ?: "Upload error"
                                     }
                                 }
                             }
                         },
-                        enabled = !uploadingVideo,
+                        enabled = !uploadingMedia,
                         colors = ButtonDefaults.buttonColors(containerColor = MetallicSilver, contentColor = OledBlack)
                     ) {
-                        if (uploadingVideo) {
+                        if (uploadingMedia) {
                             CircularProgressIndicator(color = OledBlack, modifier = Modifier.size(20.dp))
                         } else {
-                            Text("UPLOAD VIDEO", fontWeight = FontWeight.Bold)
+                            Text("UPLOAD MEDIA", fontWeight = FontWeight.Bold)
                         }
                     }
                 },
                 dismissButton = {
                     TextButton(
-                        onClick = { if (!uploadingVideo) uploadDialogVisible = false },
+                        onClick = { if (!uploadingMedia) uploadDialogVisible = false },
                         colors = ButtonDefaults.textButtonColors(contentColor = TitaniumGray)
                     ) {
                         Text("CANCEL")
@@ -698,7 +700,7 @@ fun CollectionApp() {
                             )
                         )
                         Spacer(Modifier.height(8.dp))
-                        Text("Community Lounge allows direct member video uploads.", color = TitaniumGray, fontSize = 11.sp)
+                        Text("Community Lounge allows direct member photo & video uploads.", color = TitaniumGray, fontSize = 11.sp)
                     }
                 },
                 confirmButton = {

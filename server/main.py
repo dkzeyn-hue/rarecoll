@@ -30,7 +30,7 @@ if not KEY or len(KEY) < 16 or KEY.startswith("CHANGE-THIS"):
 LIMIT = LIMIT_MB * 1024 * 1024
 DB = DATA / "collection.db"
 
-app = FastAPI(title="RARE COLLECTION", version="2.3")
+app = FastAPI(title="RARE COLLECTION", version="2.4")
 
 def conn():
     c = sqlite3.connect(DB)
@@ -103,11 +103,11 @@ def dto(r):
 
 @app.get("/")
 def home():
-    return {"app": "RARE COLLECTION", "status": "online", "panel": "/panel", "version": "2.3"}
+    return {"app": "RARE COLLECTION", "status": "online", "panel": "/panel", "version": "2.4"}
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "app": "RARE COLLECTION", "version": "2.3", "time": datetime.now(timezone.utc).isoformat()}
+    return {"status": "ok", "app": "RARE COLLECTION", "version": "2.4", "time": datetime.now(timezone.utc).isoformat()}
 
 @app.get("/posts")
 def posts(collection: str | None = None, q: str | None = None):
@@ -169,10 +169,13 @@ async def community_post(
     if collection_id != "community":
         raise HTTPException(400, "Community uploads allowed only in community lounge")
     if not upload.filename:
-        raise HTTPException(400, "No video file selected")
+        raise HTTPException(400, "No file selected")
     ext = Path(upload.filename).suffix.lower().lstrip(".")
-    if ext not in {"mp4", "webm", "mov"}:
-        raise HTTPException(415, "Only video files (MP4, WEBM, MOV) are allowed in community lounge")
+    if ext not in {"jpg", "jpeg", "png", "webp", "gif", "mp4", "webm", "mov"}:
+        raise HTTPException(415, "Only photo and video files are allowed in community lounge")
+
+    media_type = "video" if ext in {"mp4", "webm", "mov"} else "image"
+
     raw = await upload.read(LIMIT + 1)
     if len(raw) > LIMIT:
         raise HTTPException(413, f"File exceeds {LIMIT_MB} MB limit")
@@ -181,7 +184,7 @@ async def community_post(
     pid = str(uuid.uuid4())
     created = datetime.now(timezone.utc).isoformat()
     with conn() as c:
-        c.execute("INSERT OR REPLACE INTO posts VALUES(?,?,?,?,?,?,?,1)", (pid, "community", title[:180], body[:10000], name, "video", created))
+        c.execute("INSERT OR REPLACE INTO posts VALUES(?,?,?,?,?,?,?,1)", (pid, "community", title[:180], body[:10000], name, media_type, created))
         row = c.execute("SELECT * FROM posts WHERE id=?", (pid,)).fetchone()
     return dto(row)
 
@@ -280,7 +283,7 @@ def panel():
 PANEL = r'''<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RARE COLLECTION · Power Admin Panel</title><style>
 *{box-sizing:border-box}body{margin:0;background:#050505;color:#f2f2f7;font:15px system-ui}main{max-width:960px;margin:auto;padding:24px}h1{letter-spacing:3.5px;font-size:24px;margin-bottom:4px}.muted{color:#8e8e93;font-size:13px}.card{background:#171717;border:1px solid #2c2c30;border-radius:20px;padding:22px;margin:16px 0}input,textarea,select,button{font:inherit;border-radius:12px;padding:13px;border:1px solid #3a3a40;background:#101014;color:white;width:100%;margin:8px 0}input:focus,textarea:focus,select:focus{outline:none;border-color:#c0c0c0}button{background:#c0c0c0;color:#050505;font-weight:700;border:0;cursor:pointer;transition:opacity 0.2s}button:hover{opacity:0.9}.danger{background:#8c3541;color:white;width:auto;padding:8px 14px;font-size:13px;border-radius:8px}.post{border-top:1px solid #2c2c30;padding:16px 0;overflow-wrap:anywhere}.file-drop{border:2px dashed #3a3a40;border-radius:14px;padding:20px;text-align:center;background:#101014;cursor:pointer;margin:8px 0}.file-drop:hover{border-color:#c0c0c0}.progress-bar{width:100%;background:#101014;border-radius:8px;height:10px;margin-top:10px;overflow:hidden;display:none}.progress-fill{width:0%;height:100%;background:#c0c0c0;transition:width 0.1s}@media(max-width:560px){main{padding:14px}}</style></head><body><main><h1>RARE COLLECTION</h1><div class="muted">POWER ADMIN PANEL · COMMUNITY LOUNGE & CHANNELS</div>
 <section class="card" id="login"><h3>Admin access</h3><input id="key" type="password" placeholder="Admin Key"><button onclick="login()">UNLOCK PANEL</button><div id="loginmsg" class="muted" style="margin-top:8px"></div></section>
-<section class="card" id="editor" hidden><h2>Create Group Post</h2><div class="muted">Select multiple photos & videos at once. Up to 500MB per file.</div><select id="collection"><option value="rare">Rare Collection</option><option value="gang">Gang</option><option value="night">ညဉ့်ငှက်နဲ့လူပျို</option><option value="htankyaml">Htan Kya Ml (Chat Room)</option><option value="community">Community Lounge (Video Uploads)</option></select><input id="title" maxlength="180" placeholder="Post title (optional)"><textarea id="body" rows="4" maxlength="10000" placeholder="Write something..."></textarea><select id="type"><option value="mixed">Auto detect (Photos & Videos)</option><option value="image">Photos only</option><option value="video">Videos only</option></select><div class="file-drop" onclick="$('file').click()"><div style="font-weight:bold;color:#f2f2f7">📁 Click or tap to select multiple photos & videos</div><div class="muted" id="fileCount" style="margin-top:4px">No files chosen</div></div><input id="file" type="file" multiple style="display:none" onchange="updateFileCount()"><button onclick="publish()">PUBLISH GROUP POST</button><div class="progress-bar" id="progressBar"><div class="progress-fill" id="progressFill"></div></div><div id="msg" class="muted" style="margin-top:8px"></div><h2 style="margin-top:28px">Published posts</h2><div style="display:flex;gap:10px"><input id="search" placeholder="Search posts..." oninput="filterPosts()" style="margin:0"></div><div id="posts"></div><button class="danger" onclick="logout()" style="margin-top:20px">LOCK PANEL</button></section></main>
+<section class="card" id="editor" hidden><h2>Create Group Post</h2><div class="muted">Select multiple photos & videos at once. Up to 500MB per file.</div><select id="collection"><option value="rare">Rare Collection</option><option value="gang">Gang</option><option value="night">ညဉ့်ငှက်နဲ့လူပျို</option><option value="htankyaml">Htan Kya Ml (Chat Room)</option><option value="community">Community Lounge (Member Uploads)</option></select><input id="title" maxlength="180" placeholder="Post title (optional)"><textarea id="body" rows="4" maxlength="10000" placeholder="Write something..."></textarea><select id="type"><option value="mixed">Auto detect (Photos & Videos)</option><option value="image">Photos only</option><option value="video">Videos only</option></select><div class="file-drop" onclick="$('file').click()"><div style="font-weight:bold;color:#f2f2f7">📁 Click or tap to select multiple photos & videos</div><div class="muted" id="fileCount" style="margin-top:4px">No files chosen</div></div><input id="file" type="file" multiple style="display:none" onchange="updateFileCount()"><button onclick="publish()">PUBLISH GROUP POST</button><div class="progress-bar" id="progressBar"><div class="progress-fill" id="progressFill"></div></div><div id="msg" class="muted" style="margin-top:8px"></div><h2 style="margin-top:28px">Published posts</h2><div style="display:flex;gap:10px"><input id="search" placeholder="Search posts..." oninput="filterPosts()" style="margin:0"></div><div id="posts"></div><button class="danger" onclick="logout()" style="margin-top:20px">LOCK PANEL</button></section></main>
 <script>
 let key='';let allPosts=[];const $=id=>document.getElementById(id);async function api(path,opt={}){opt.headers={...(opt.headers||{}),'X-Admin-Key':key};let r=await fetch(path,opt),j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.detail||r.statusText);return j}
 async function login(){key=$('key').value;try{await api('/admin/list');sessionStorage.setItem('collection_admin_key',key);$('login').hidden=true;$('editor').hidden=false;refresh()}catch(e){$('loginmsg').textContent=e.message;key=''}}
