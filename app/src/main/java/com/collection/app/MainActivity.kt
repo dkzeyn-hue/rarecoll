@@ -6,7 +6,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.annotation.OptIn
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,13 +29,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,18 +60,15 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.net.URLEncoder
 
-// --- Premium OLED & Monochromatic Cinematic Gray Palette ---
-private val OledBlack = Color(0xFF000000)
-private val OledBg = Color(0xFF060608)
-private val OledPanel = Color(0xFF101014)
-private val OledElevated = Color(0xFF17171E)
-private val OledCardBorder = Color(0xFF24242E)
-private val MetallicHighlight = Color(0xFF40404E)
-
-private val PlatinumWhite = Color(0xFFEDEDF2)
-private val SilverText = Color(0xFFC5C5D0)
-private val MutedGray = Color(0xFF787885)
-private val SteelIcon = Color(0xFF9E9EA8)
+// --- Ultra-Premium OLED & Luxury Metallic Palette ---
+private val OledBlack = Color(0xFF050505)
+private val GraphitePanel = Color(0xFF171717)
+private val GraphiteElevated = Color(0xFF1E1E22)
+private val MetallicSilver = Color(0xFFC0C0C0)
+private val TitaniumGray = Color(0xFF8E8E93)
+private val SubtleBorder = Color(0xFF2C2C30)
+private val PlatinumWhite = Color(0xFFF2F2F7)
+private val DeepGrayText = Color(0xFF636366)
 
 private val http = OkHttpClient()
 
@@ -87,6 +90,7 @@ data class Post(
 )
 
 enum class MediaFilter { ALL, PHOTOS, VIDEOS }
+enum class AppState { SPLASH, LOADING, MAIN }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -110,6 +114,37 @@ fun CollectionApp() {
     var message by remember { mutableStateOf("") }
     var mediaFilter by remember { mutableStateOf(MediaFilter.ALL) }
 
+    // Cinematic Intro & Loading States
+    var appState by remember { mutableStateOf(AppState.SPLASH) }
+    var loadingProgress by remember { mutableFloatStateOf(0f) }
+    var loadingTextIndex by remember { mutableIntStateOf(0) }
+
+    val loadingTexts = listOf(
+        "INITIALIZING EXPERIENCE",
+        "PREPARING YOUR COLLECTION",
+        "CRAFTING SOMETHING RARE",
+        "ALMOST READY"
+    )
+
+    // Run Cinematic Intro & Loading Sequence once on startup
+    LaunchedEffect(Unit) {
+        // Phase 1: Cinematic Intro Screen (1.5s)
+        delay(1500)
+        appState = AppState.LOADING
+
+        // Phase 2: Premium Loading Progress (1.6s)
+        val steps = 40
+        for (i in 1..steps) {
+            delay(35)
+            loadingProgress = i / steps.toFloat()
+            if (i == 11) loadingTextIndex = 1
+            if (i == 24) loadingTextIndex = 2
+            if (i == 33) loadingTextIndex = 3
+        }
+        delay(250)
+        appState = AppState.MAIN
+    }
+
     // Media Review Dialog States
     var previewPhotoUrl by remember { mutableStateOf<String?>(null) }
     var previewPhotoTitle by remember { mutableStateOf("") }
@@ -118,9 +153,9 @@ fun CollectionApp() {
 
     val shelves = remember {
         listOf(
-            Shelf("rare", "Rare Collection", "Curated photos, videos and posts", "✦", PlatinumWhite),
-            Shelf("gang", "Gang", "Photos, videos and written posts", "◈", SilverText),
-            Shelf("night", "ညဉ့်ငှက်နဲ့လူပျို", "Photos, videos and written posts", "☾", SteelIcon)
+            Shelf("rare", "Rare Collection", "Curated photos, videos and posts", "✦", MetallicSilver),
+            Shelf("gang", "Gang", "Photos, videos and written posts", "◈", PlatinumWhite),
+            Shelf("night", "ညဉ့်ငှက်နဲ့လူပျို", "Photos, videos and written posts", "☾", TitaniumGray)
         )
     }
 
@@ -184,204 +219,212 @@ fun CollectionApp() {
     MaterialTheme(
         colorScheme = darkColorScheme(
             background = OledBlack,
-            surface = OledPanel,
-            primary = PlatinumWhite,
-            secondary = SilverText
+            surface = GraphitePanel,
+            primary = MetallicSilver,
+            secondary = TitaniumGray
         )
     ) {
         Surface(Modifier.fillMaxSize(), color = OledBlack) {
-            if (selected == null) {
-                // Shelf Selection Screen - Premium OLED & Gray Texture
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .background(Brush.verticalGradient(listOf(Color(0xFF0F0F14), OledBlack, OledBlack)))
-                        .statusBarsPadding()
-                        .padding(horizontal = 22.dp)
-                ) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = 20.dp, bottom = 28.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                "COLLECTION",
-                                color = PlatinumWhite,
-                                fontSize = 23.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 3.5.sp
-                            )
-                            Text(
-                                "CINEMATIC PRIVATE SPACE",
-                                color = MutedGray,
-                                fontSize = 8.5.sp,
-                                letterSpacing = 2.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        IconButton(onClick = { settings = true }) {
-                            Icon(Icons.Default.Settings, contentDescription = "Settings", tint = SteelIcon)
-                        }
-                    }
-
-                    Text("EXPLORE", color = SilverText, fontSize = 9.5.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        "Choose your collection",
-                        color = PlatinumWhite,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(top = 6.dp, bottom = 22.dp)
-                    )
-
-                    shelves.forEach { s ->
-                        Surface(
-                            onClick = { selected = s },
-                            shape = RoundedCornerShape(20.dp),
-                            color = OledPanel,
-                            border = BorderStroke(1.dp, Brush.linearGradient(listOf(MetallicHighlight, OledCardBorder))),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(108.dp)
-                        ) {
-                            Row(
-                                Modifier.padding(18.dp),
-                                verticalAlignment = Alignment.CenterVertically
+            Crossfade(targetState = appState, animationSpec = tween(700)) { state ->
+                when (state) {
+                    AppState.SPLASH -> CinematicIntroScreen()
+                    AppState.LOADING -> CinematicLoadingScreen(progress = loadingProgress, statusText = loadingTexts[loadingTextIndex])
+                    AppState.MAIN -> {
+                        if (selected == null) {
+                            // Shelf Selection Screen - Ultra-Luxury OLED & Metallic Aesthetic
+                            Column(
+                                Modifier
+                                    .fillMaxSize()
+                                    .background(Brush.verticalGradient(listOf(GraphitePanel, OledBlack, OledBlack)))
+                                    .statusBarsPadding()
+                                    .padding(horizontal = 24.dp)
                             ) {
-                                Box(
+                                Row(
                                     Modifier
-                                        .size(52.dp)
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(Brush.radialGradient(listOf(OledElevated, OledPanel)))
-                                        .border(1.dp, OledCardBorder, RoundedCornerShape(16.dp)),
-                                    contentAlignment = Alignment.Center
+                                        .fillMaxWidth()
+                                        .padding(top = 22.dp, bottom = 30.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(s.symbol, color = PlatinumWhite, fontSize = 26.sp)
-                                }
-                                Spacer(Modifier.width(16.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(s.title, color = PlatinumWhite, fontSize = 16.5.sp, fontWeight = FontWeight.Bold)
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(s.sub, color = MutedGray, fontSize = 11.sp)
-                                }
-                                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = SilverText)
-                            }
-                        }
-                        Spacer(Modifier.height(14.dp))
-                    }
-
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        if (base.isBlank()) "SERVER NOT CONFIGURED" else "OLED MONOCHROME • AUTO REFRESH",
-                        color = MutedGray,
-                        fontSize = 8.5.sp,
-                        letterSpacing = 1.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .padding(bottom = 24.dp)
-                    )
-                }
-            } else {
-                // Collection Media Feed Screen
-                val s = selected!!
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .background(OledBlack)
-                        .statusBarsPadding()
-                        .padding(horizontal = 18.dp)
-                ) {
-                    // Header Bar
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = 10.dp, bottom = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(onClick = { selected = null }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = PlatinumWhite)
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text(s.title, color = PlatinumWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            Text("COLLECTION FEED", color = MutedGray, fontSize = 9.sp, letterSpacing = 2.sp)
-                        }
-                        IconButton(onClick = { settings = true }) {
-                            Icon(Icons.Default.Settings, contentDescription = "Settings", tint = SteelIcon)
-                        }
-                    }
-
-                    // OLED Metallic Banner Card
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = OledPanel,
-                        border = BorderStroke(1.dp, Brush.linearGradient(listOf(MetallicHighlight, OledCardBorder))),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(s.symbol, color = PlatinumWhite, fontSize = 28.sp)
-                            Spacer(Modifier.width(14.dp))
-                            Column {
-                                Text("Latest updates", color = PlatinumWhite, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                Text("Tap photos or videos for full cinematic review", color = MutedGray, fontSize = 11.sp)
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(14.dp))
-
-                    // Media Filter Chips
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        FilterChipItem("All (${posts.size})", mediaFilter == MediaFilter.ALL) { mediaFilter = MediaFilter.ALL }
-                        FilterChipItem("Photos (${posts.count { it.kind == "image" }})", mediaFilter == MediaFilter.PHOTOS) { mediaFilter = MediaFilter.PHOTOS }
-                        FilterChipItem("Videos (${posts.count { it.kind == "video" }})", mediaFilter == MediaFilter.VIDEOS) { mediaFilter = MediaFilter.VIDEOS }
-                    }
-
-                    // Posts List
-                    if (filteredPosts.isEmpty()) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                if (busy) {
-                                    CircularProgressIndicator(color = PlatinumWhite, modifier = Modifier.size(32.dp))
-                                } else {
-                                    Icon(Icons.Default.Collections, contentDescription = null, tint = MutedGray, modifier = Modifier.size(42.dp))
-                                }
-                                Spacer(Modifier.height(12.dp))
-                                Text(
-                                    if (message.isNotBlank()) message else "No content matches this filter.",
-                                    color = SilverText,
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
-                    } else {
-                        LazyColumn(
-                            contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            items(filteredPosts, key = { it.id }) { p ->
-                                PostCardItem(
-                                    post = p,
-                                    onPhotoClick = { url ->
-                                        previewPhotoUrl = url
-                                        previewPhotoTitle = p.title.ifBlank { "Photo Review" }
-                                    },
-                                    onVideoClick = { url ->
-                                        previewVideoUrl = url
-                                        previewVideoTitle = p.title.ifBlank { "Video Review" }
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            "RARE COLLECTION",
+                                            color = PlatinumWhite,
+                                            fontSize = 22.sp,
+                                            fontWeight = FontWeight.Black,
+                                            letterSpacing = 3.5.sp
+                                        )
+                                        Text(
+                                            "NOTHING ORDINARY. ONLY RARE.",
+                                            color = TitaniumGray,
+                                            fontSize = 8.5.sp,
+                                            letterSpacing = 2.5.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
                                     }
+                                    IconButton(onClick = { settings = true }) {
+                                        Icon(Icons.Default.Settings, contentDescription = "Settings", tint = MetallicSilver)
+                                    }
+                                }
+
+                                Text("EXPLORE", color = MetallicSilver, fontSize = 9.5.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "Choose your collection",
+                                    color = PlatinumWhite,
+                                    fontSize = 25.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(top = 6.dp, bottom = 22.dp)
                                 )
+
+                                shelves.forEach { s ->
+                                    Surface(
+                                        onClick = { selected = s },
+                                        shape = RoundedCornerShape(22.dp),
+                                        color = GraphitePanel,
+                                        border = BorderStroke(1.dp, Brush.linearGradient(listOf(SubtleBorder, OledBlack))),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(112.dp)
+                                    ) {
+                                        Row(
+                                            Modifier.padding(18.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Box(
+                                                Modifier
+                                                    .size(56.dp)
+                                                    .clip(RoundedCornerShape(18.dp))
+                                                    .background(GraphiteElevated)
+                                                    .border(1.dp, SubtleBorder, RoundedCornerShape(18.dp)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(s.symbol, color = MetallicSilver, fontSize = 28.sp)
+                                            }
+                                            Spacer(Modifier.width(16.dp))
+                                            Column(Modifier.weight(1f)) {
+                                                Text(s.title, color = PlatinumWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                                Spacer(Modifier.height(4.dp))
+                                                Text(s.sub, color = TitaniumGray, fontSize = 11.sp)
+                                            }
+                                            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MetallicSilver)
+                                        }
+                                    }
+                                    Spacer(Modifier.height(14.dp))
+                                }
+
+                                Spacer(Modifier.weight(1f))
+                                Text(
+                                    "LUXURY EDITION • CLOUD SYNCED",
+                                    color = DeepGrayText,
+                                    fontSize = 8.5.sp,
+                                    letterSpacing = 2.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier
+                                        .align(Alignment.CenterHorizontally)
+                                        .padding(bottom = 24.dp)
+                                )
+                            }
+                        } else {
+                            // Collection Media Feed Screen
+                            val s = selected!!
+                            Column(
+                                Modifier
+                                    .fillMaxSize()
+                                    .background(OledBlack)
+                                    .statusBarsPadding()
+                                    .padding(horizontal = 18.dp)
+                            ) {
+                                // Header Bar
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 10.dp, bottom = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    IconButton(onClick = { selected = null }) {
+                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = PlatinumWhite)
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text(s.title, color = PlatinumWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                        Text("COLLECTION FEED", color = TitaniumGray, fontSize = 9.sp, letterSpacing = 2.sp)
+                                    }
+                                    IconButton(onClick = { settings = true }) {
+                                        Icon(Icons.Default.Settings, contentDescription = "Settings", tint = MetallicSilver)
+                                    }
+                                }
+
+                                // Banner Card
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = GraphitePanel,
+                                    border = BorderStroke(1.dp, SubtleBorder),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        Modifier.padding(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(s.symbol, color = MetallicSilver, fontSize = 28.sp)
+                                        Spacer(Modifier.width(14.dp))
+                                        Column {
+                                            Text("Latest updates", color = PlatinumWhite, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                            Text("Tap photos or videos for cinematic review", color = TitaniumGray, fontSize = 11.sp)
+                                        }
+                                    }
+                                }
+
+                                Spacer(Modifier.height(14.dp))
+
+                                // Media Filter Chips
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    FilterChipItem("All (${posts.size})", mediaFilter == MediaFilter.ALL) { mediaFilter = MediaFilter.ALL }
+                                    FilterChipItem("Photos (${posts.count { it.kind == "image" }})", mediaFilter == MediaFilter.PHOTOS) { mediaFilter = MediaFilter.PHOTOS }
+                                    FilterChipItem("Videos (${posts.count { it.kind == "video" }})", mediaFilter == MediaFilter.VIDEOS) { mediaFilter = MediaFilter.VIDEOS }
+                                }
+
+                                // Posts List
+                                if (filteredPosts.isEmpty()) {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            if (busy) {
+                                                CircularProgressIndicator(color = MetallicSilver, modifier = Modifier.size(32.dp))
+                                            } else {
+                                                Icon(Icons.Default.Collections, contentDescription = null, tint = TitaniumGray, modifier = Modifier.size(42.dp))
+                                            }
+                                            Spacer(Modifier.height(12.dp))
+                                            Text(
+                                                if (message.isNotBlank()) message else "No content matches this filter.",
+                                                color = PlatinumWhite,
+                                                fontSize = 13.5.sp,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    LazyColumn(
+                                        contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
+                                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                                    ) {
+                                        items(filteredPosts, key = { it.id }) { p ->
+                                            PostCardItem(
+                                                post = p,
+                                                onPhotoClick = { url ->
+                                                    previewPhotoUrl = url
+                                                    previewPhotoTitle = p.title.ifBlank { "Photo Review" }
+                                                },
+                                                onVideoClick = { url ->
+                                                    previewVideoUrl = url
+                                                    previewVideoTitle = p.title.ifBlank { "Video Review" }
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -412,26 +455,26 @@ fun CollectionApp() {
             var url by remember { mutableStateOf(base) }
             AlertDialog(
                 onDismissRequest = { settings = false },
-                containerColor = OledElevated,
+                containerColor = GraphiteElevated,
                 title = { Text("Connection Settings", color = PlatinumWhite, fontWeight = FontWeight.Bold) },
                 text = {
                     Column {
-                        Text("Server base URL", color = MutedGray, fontSize = 12.sp)
+                        Text("Server base URL", color = TitaniumGray, fontSize = 12.sp)
                         Spacer(Modifier.height(8.dp))
                         OutlinedTextField(
                             value = url,
                             onValueChange = { url = it },
                             singleLine = true,
-                            placeholder = { Text("https://your-tunnel.trycloudflare.com", color = MutedGray) },
+                            placeholder = { Text("https://rarecoll-1.onrender.com", color = TitaniumGray) },
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = PlatinumWhite,
-                                unfocusedTextColor = SilverText,
-                                focusedBorderColor = PlatinumWhite,
-                                unfocusedBorderColor = OledCardBorder
+                                unfocusedTextColor = MetallicSilver,
+                                focusedBorderColor = MetallicSilver,
+                                unfocusedBorderColor = SubtleBorder
                             )
                         )
                         Spacer(Modifier.height(8.dp))
-                        Text("Members are read-only. Admin uploads are managed at /panel in a browser.", color = MutedGray, fontSize = 11.sp)
+                        Text("Members are read-only. Admin uploads are managed at /panel in a browser.", color = TitaniumGray, fontSize = 11.sp)
                     }
                 },
                 confirmButton = {
@@ -440,15 +483,203 @@ fun CollectionApp() {
                         prefs.edit().putString("server_url", base).apply()
                         settings = false
                     }) {
-                        Text("SAVE", color = PlatinumWhite, fontWeight = FontWeight.Bold)
+                        Text("SAVE", color = MetallicSilver, fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { settings = false }) {
-                        Text("CLOSE", color = MutedGray)
+                        Text("CLOSE", color = TitaniumGray)
                     }
                 }
             )
+        }
+    }
+}
+
+/**
+ * 1. CINEMATIC INTRO SCREEN
+ * Displays the RARE COLLECTION artwork mascot, branding, and creator credits (@Jgkiz).
+ */
+@Composable
+fun CinematicIntroScreen() {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(OledBlack),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(24.dp)
+        ) {
+            // Mascot Artwork with circular metallic silver frame
+            Box(
+                Modifier
+                    .size(160.dp)
+                    .clip(CircleShape)
+                    .background(GraphitePanel)
+                    .border(1.5.dp, MetallicSilver, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_launcher),
+                    contentDescription = "Rare Collection Mascot",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            Spacer(Modifier.height(28.dp))
+
+            Text(
+                "RARE COLLECTION",
+                color = PlatinumWhite,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 4.sp,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(Modifier.height(6.dp))
+
+            Text(
+                "NOTHING ORDINARY. ONLY RARE.",
+                color = TitaniumGray,
+                fontSize = 10.sp,
+                letterSpacing = 3.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(Modifier.height(48.dp))
+
+            // Creator Introduction Card
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = GraphitePanel,
+                border = BorderStroke(1.dp, SubtleBorder),
+                modifier = Modifier.widthIn(max = 300.dp)
+            ) {
+                Column(
+                    Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        "CRAFTED WITH PASSION",
+                        color = TitaniumGray,
+                        fontSize = 9.sp,
+                        letterSpacing = 2.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Designed & Developed by",
+                        color = PlatinumWhite,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "@Jgkiz",
+                        color = MetallicSilver,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "TELEGRAM DEVELOPER",
+                        color = DeepGrayText,
+                        fontSize = 8.5.sp,
+                        letterSpacing = 2.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 2. PREMIUM LOADING INTERFACE
+ * Custom loading screen with thin metallic silver progress bar and status animations.
+ */
+@Composable
+fun CinematicLoadingScreen(progress: Float, statusText: String) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(OledBlack),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(horizontal = 36.dp)
+        ) {
+            // Small minimalist branding
+            Box(
+                Modifier
+                    .size(72.dp)
+                    .clip(CircleShape)
+                    .background(GraphitePanel)
+                    .border(1.dp, SubtleBorder, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_launcher),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            Text(
+                "RARE COLLECTION",
+                color = PlatinumWhite,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 3.sp
+            )
+
+            Spacer(Modifier.height(36.dp))
+
+            // Thin Metallic Silver Progress Bar
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(1.5.dp)),
+                color = MetallicSilver,
+                trackColor = GraphiteElevated,
+            )
+
+            Spacer(Modifier.height(18.dp))
+
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    statusText,
+                    color = TitaniumGray,
+                    fontSize = 10.sp,
+                    letterSpacing = 2.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "${(progress * 100).toInt()}%",
+                    color = PlatinumWhite,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp
+                )
+            }
         }
     }
 }
@@ -458,14 +689,14 @@ fun FilterChipItem(label: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(12.dp),
-        color = if (selected) OledElevated else OledPanel,
-        border = BorderStroke(1.dp, if (selected) MetallicHighlight else OledCardBorder),
+        color = if (selected) GraphiteElevated else GraphitePanel,
+        border = BorderStroke(1.dp, if (selected) MetallicSilver else SubtleBorder),
         modifier = Modifier.height(34.dp)
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
             Text(
                 label,
-                color = if (selected) PlatinumWhite else MutedGray,
+                color = if (selected) PlatinumWhite else TitaniumGray,
                 fontSize = 11.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
             )
@@ -482,8 +713,8 @@ fun PostCardItem(
     val ctx = LocalContext.current
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = OledPanel,
-        border = BorderStroke(1.dp, OledCardBorder),
+        color = GraphitePanel,
+        border = BorderStroke(1.dp, SubtleBorder),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(14.dp)) {
@@ -491,7 +722,7 @@ fun PostCardItem(
                 Text(post.title, color = PlatinumWhite, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
             }
             if (post.body.isNotBlank()) {
-                Text(post.body, color = SilverText, fontSize = 13.5.sp, modifier = Modifier.padding(top = 6.dp))
+                Text(post.body, color = MetallicSilver, fontSize = 13.5.sp, modifier = Modifier.padding(top = 6.dp))
             }
 
             if (post.media != null) {
@@ -503,7 +734,7 @@ fun PostCardItem(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
                             .background(OledBlack)
-                            .border(1.dp, OledCardBorder, RoundedCornerShape(14.dp))
+                            .border(1.dp, SubtleBorder, RoundedCornerShape(14.dp))
                             .clickable { onPhotoClick(post.media) }
                     ) {
                         AsyncImage(
@@ -516,9 +747,9 @@ fun PostCardItem(
                         )
                         // Metallic Badge Overlay
                         Surface(
-                            color = OledBlack.copy(alpha = 0.75f),
+                            color = OledBlack.copy(alpha = 0.8f),
                             shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(0.8.dp, MetallicHighlight),
+                            border = BorderStroke(0.8.dp, MetallicSilver),
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
                                 .padding(10.dp)
@@ -540,7 +771,7 @@ fun PostCardItem(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
                             .background(OledBlack)
-                            .border(1.dp, OledCardBorder, RoundedCornerShape(14.dp))
+                            .border(1.dp, SubtleBorder, RoundedCornerShape(14.dp))
                             .clickable { onVideoClick(post.media) }
                     ) {
                         val videoRequest = remember(post.media) {
@@ -562,12 +793,12 @@ fun PostCardItem(
                         Box(
                             Modifier
                                 .matchParentSize()
-                                .background(Color.Black.copy(alpha = 0.4f)),
+                                .background(Color.Black.copy(alpha = 0.45f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = OledElevated,
+                                color = GraphiteElevated,
                                 border = BorderStroke(1.dp, PlatinumWhite),
                                 modifier = Modifier.size(52.dp)
                             ) {
@@ -578,9 +809,9 @@ fun PostCardItem(
                         }
                         // Video Metallic Badge
                         Surface(
-                            color = OledBlack.copy(alpha = 0.75f),
+                            color = OledBlack.copy(alpha = 0.8f),
                             shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(0.8.dp, MetallicHighlight),
+                            border = BorderStroke(0.8.dp, MetallicSilver),
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
                                 .padding(10.dp)
@@ -606,8 +837,8 @@ fun PostCardItem(
                             }
                         },
                         shape = RoundedCornerShape(10.dp),
-                        color = OledElevated,
-                        border = BorderStroke(0.8.dp, OledCardBorder),
+                        color = GraphiteElevated,
+                        border = BorderStroke(0.8.dp, SubtleBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -615,16 +846,16 @@ fun PostCardItem(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
-                            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = MutedGray, modifier = Modifier.size(15.dp))
+                            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = TitaniumGray, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Open in External Player", color = MutedGray, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                            Text("Open in External Player", color = TitaniumGray, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
                         }
                     }
                 }
             }
 
             Spacer(Modifier.height(8.dp))
-            Text(post.date.take(16).replace("T", " "), color = MutedGray, fontSize = 10.sp)
+            Text(post.date.take(16).replace("T", " "), color = DeepGrayText, fontSize = 10.sp)
         }
     }
 }
@@ -721,15 +952,15 @@ fun PhotoViewerDialog(url: String, title: String, onDismiss: () -> Unit) {
                         ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                     }
                 }) {
-                    Icon(Icons.Default.Download, contentDescription = "Open / Download", tint = SilverText)
+                    Icon(Icons.Default.Download, contentDescription = "Open / Download", tint = MetallicSilver)
                 }
             }
 
             // Bottom Tip
             Surface(
-                color = OledElevated.copy(alpha = 0.85f),
+                color = GraphiteElevated.copy(alpha = 0.9f),
                 shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(0.8.dp, OledCardBorder),
+                border = BorderStroke(0.8.dp, SubtleBorder),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
@@ -737,7 +968,7 @@ fun PhotoViewerDialog(url: String, title: String, onDismiss: () -> Unit) {
             ) {
                 Text(
                     "Pinch to zoom • Double tap to reset",
-                    color = MutedGray,
+                    color = TitaniumGray,
                     fontSize = 11.sp,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                 )
@@ -814,14 +1045,14 @@ fun VideoViewerDialog(url: String, title: String, onDismiss: () -> Unit) {
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text("Cinematic Video Review", color = SilverText, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Cinematic Video Review", color = MetallicSilver, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                 }
                 IconButton(onClick = {
                     runCatching {
                         ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                     }
                 }) {
-                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Open External Player", tint = SilverText)
+                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Open External Player", tint = MetallicSilver)
                 }
             }
         }
