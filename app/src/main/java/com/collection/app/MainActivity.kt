@@ -106,7 +106,8 @@ fun CollectionApp() {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("collection", 0) }
     val savedServerUrl = prefs.getString("server_url", "")
-    var base by remember { mutableStateOf(if (savedServerUrl.isNullOrBlank()) "https://rarecoll-1.onrender.com" else savedServerUrl) }
+    val savedServerUrlStr = if (savedServerUrl.isNullOrBlank()) "https://rarecoll-1.onrender.com" else savedServerUrl
+    var base by remember { mutableStateOf(savedServerUrlStr) }
     var settings by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Shelf?>(null) }
     var posts by remember { mutableStateOf<List<Post>>(emptyList()) }
@@ -323,7 +324,7 @@ fun CollectionApp() {
 
                                 Spacer(Modifier.weight(1f))
                                 Text(
-                                    "LUXURY EDITION • 500MB MULTI-MEDIA SYNC",
+                                    "LUXURY EDITION • TELEGRAM ALBUM GRID",
                                     color = DeepGrayText,
                                     fontSize = 8.5.sp,
                                     letterSpacing = 2.sp,
@@ -374,7 +375,7 @@ fun CollectionApp() {
                                         Spacer(Modifier.width(14.dp))
                                         Column {
                                             Text("Latest updates", color = PlatinumWhite, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                            Text("Tap multiple photos or videos for cinematic review", color = TitaniumGray, fontSize = 11.sp)
+                                            Text("Telegram-style grouped media albums", color = TitaniumGray, fontSize = 11.sp)
                                         }
                                     }
                                 }
@@ -700,7 +701,6 @@ fun PostCardItem(
     onPhotoClick: (String) -> Unit,
     onVideoClick: (String) -> Unit
 ) {
-    val ctx = LocalContext.current
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = GraphitePanel,
@@ -717,138 +717,164 @@ fun PostCardItem(
 
             if (post.mediaUrls.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
-                post.mediaUrls.forEach { mediaUrl ->
-                    val isVideo = mediaUrl.endsWith(".mp4", ignoreCase = true) ||
-                            mediaUrl.endsWith(".webm", ignoreCase = true) ||
-                            mediaUrl.endsWith(".mov", ignoreCase = true)
+                // Telegram-Style Album Grid
+                TelegramMediaAlbumGrid(
+                    mediaUrls = post.mediaUrls,
+                    onPhotoClick = onPhotoClick,
+                    onVideoClick = onVideoClick
+                )
+            }
 
-                    if (!isVideo) {
-                        // Photo Item
-                        Spacer(Modifier.height(6.dp))
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(OledBlack)
-                                .border(1.dp, SubtleBorder, RoundedCornerShape(14.dp))
-                                .clickable { onPhotoClick(mediaUrl) }
-                        ) {
-                            AsyncImage(
-                                model = mediaUrl,
-                                contentDescription = post.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 180.dp, max = 340.dp)
-                            )
-                            Surface(
-                                color = OledBlack.copy(alpha = 0.8f),
-                                shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(0.8.dp, MetallicSilver),
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(10.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(Icons.Default.ZoomIn, contentDescription = null, tint = PlatinumWhite, modifier = Modifier.size(13.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Full Photo Review", color = PlatinumWhite, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-                        }
-                    } else {
-                        // Video Item
-                        Spacer(Modifier.height(6.dp))
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(OledBlack)
-                                .border(1.dp, SubtleBorder, RoundedCornerShape(14.dp))
-                                .clickable { onVideoClick(mediaUrl) }
-                        ) {
-                            val videoRequest = remember(mediaUrl) {
-                                ImageRequest.Builder(ctx)
-                                    .data(mediaUrl)
-                                    .decoderFactory(VideoFrameDecoder.Factory())
-                                    .crossfade(true)
-                                    .build()
-                            }
-                            AsyncImage(
-                                model = videoRequest,
-                                contentDescription = "Video Thumbnail",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(210.dp)
-                            )
+            Spacer(Modifier.height(8.dp))
+            Text(post.date.take(16).replace("T", " "), color = DeepGrayText, fontSize = 10.sp)
+        }
+    }
+}
+
+/**
+ * Telegram-Style Media Album Grid (Groups photos & videos into an exquisite mosaic grid)
+ */
+@Composable
+fun TelegramMediaAlbumGrid(
+    mediaUrls: List<String>,
+    onPhotoClick: (String) -> Unit,
+    onVideoClick: (String) -> Unit
+) {
+    val size = mediaUrls.size
+    when {
+        size == 1 -> {
+            Box(Modifier.fillMaxWidth().height(240.dp)) {
+                SingleMediaCell(url = mediaUrls[0], onPhotoClick = onPhotoClick, onVideoClick = onVideoClick)
+            }
+        }
+        size == 2 -> {
+            Row(Modifier.fillMaxWidth().height(180.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.weight(1f).fillMaxHeight()) { SingleMediaCell(mediaUrls[0], onPhotoClick, onVideoClick, isGrid = true) }
+                Box(Modifier.weight(1f).fillMaxHeight()) { SingleMediaCell(mediaUrls[1], onPhotoClick, onVideoClick, isGrid = true) }
+            }
+        }
+        size == 3 -> {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.fillMaxWidth().height(170.dp)) { SingleMediaCell(mediaUrls[0], onPhotoClick, onVideoClick, isGrid = true) }
+                Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(Modifier.weight(1f).fillMaxHeight()) { SingleMediaCell(mediaUrls[1], onPhotoClick, onVideoClick, isGrid = true) }
+                    Box(Modifier.weight(1f).fillMaxHeight()) { SingleMediaCell(mediaUrls[2], onPhotoClick, onVideoClick, isGrid = true) }
+                }
+            }
+        }
+        else -> {
+            // 4 or more items (Telegram style 2x2 grid with remaining count overlay)
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth().height(130.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(Modifier.weight(1f).fillMaxHeight()) { SingleMediaCell(mediaUrls[0], onPhotoClick, onVideoClick, isGrid = true) }
+                    Box(Modifier.weight(1f).fillMaxHeight()) { SingleMediaCell(mediaUrls[1], onPhotoClick, onVideoClick, isGrid = true) }
+                }
+                Row(Modifier.fillMaxWidth().height(130.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(Modifier.weight(1f).fillMaxHeight()) { SingleMediaCell(mediaUrls[2], onPhotoClick, onVideoClick, isGrid = true) }
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    ) {
+                        val extra = size - 3
+                        SingleMediaCell(mediaUrls[3], onPhotoClick, onVideoClick, isGrid = true)
+                        if (extra > 1) {
                             Box(
                                 Modifier
                                     .matchParentSize()
-                                    .background(Color.Black.copy(alpha = 0.45f)),
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color.Black.copy(alpha = 0.65f))
+                                    .clickable {
+                                        // Open first extra or review
+                                        val url = mediaUrls[3]
+                                        if (url.endsWith(".mp4", ignoreCase = true) || url.endsWith(".mov", ignoreCase = true)) {
+                                            onVideoClick(url)
+                                        } else {
+                                            onPhotoClick(url)
+                                        }
+                                    },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = GraphiteElevated,
-                                    border = BorderStroke(1.dp, PlatinumWhite),
-                                    modifier = Modifier.size(52.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Default.PlayArrow, contentDescription = "Play Video", tint = PlatinumWhite, modifier = Modifier.size(32.dp))
-                                    }
-                                }
-                            }
-                            Surface(
-                                color = OledBlack.copy(alpha = 0.8f),
-                                shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(0.8.dp, MetallicSilver),
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(10.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(Icons.Default.Movie, contentDescription = null, tint = PlatinumWhite, modifier = Modifier.size(13.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("In-App Video Review", color = PlatinumWhite, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-                        }
-
-                        Spacer(Modifier.height(6.dp))
-                        Surface(
-                            onClick = {
-                                runCatching {
-                                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(mediaUrl)))
-                                }
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            color = GraphiteElevated,
-                            border = BorderStroke(0.8.dp, SubtleBorder),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                Modifier.padding(vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = TitaniumGray, modifier = Modifier.size(15.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text("Open in External Player", color = TitaniumGray, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                                Text(
+                                    "+$extra",
+                                    color = PlatinumWhite,
+                                    fontSize = 24.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
 
-            Spacer(Modifier.height(8.dp))
-            Text(post.date.take(16).replace("T", " "), color = DeepGrayText, fontSize = 10.sp)
+@Composable
+fun SingleMediaCell(
+    url: String,
+    onPhotoClick: (String) -> Unit,
+    onVideoClick: (String) -> Unit,
+    isGrid: Boolean = false
+) {
+    val ctx = LocalContext.current
+    val isVideo = url.endsWith(".mp4", ignoreCase = true) ||
+            url.endsWith(".webm", ignoreCase = true) ||
+            url.endsWith(".mov", ignoreCase = true)
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .clip(RoundedCornerShape(if (isGrid) 10.dp else 14.dp))
+            .background(OledBlack)
+            .border(0.8.dp, SubtleBorder, RoundedCornerShape(if (isGrid) 10.dp else 14.dp))
+            .clickable {
+                if (isVideo) onVideoClick(url) else onPhotoClick(url)
+            }
+    ) {
+        if (!isVideo) {
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            val videoRequest = remember(url) {
+                ImageRequest.Builder(ctx)
+                    .data(url)
+                    .decoderFactory(VideoFrameDecoder.Factory())
+                    .crossfade(true)
+                    .build()
+            }
+            AsyncImage(
+                model = videoRequest,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(Color.Black.copy(alpha = 0.4f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = GraphiteElevated,
+                    border = BorderStroke(1.dp, PlatinumWhite),
+                    modifier = Modifier.size(if (isGrid) 34.dp else 48.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Default.PlayArrow,
+                            contentDescription = "Play",
+                            tint = PlatinumWhite,
+                            modifier = Modifier.size(if (isGrid) 18.dp else 28.dp)
+                        )
+                    }
+                }
+            }
         }
     }
 }
