@@ -53,6 +53,7 @@ import coil.decode.VideoFrameDecoder
 import coil.request.ImageRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -110,6 +111,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun CollectionApp() {
     val ctx = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val prefs = remember { ctx.getSharedPreferences("collection", 0) }
     val savedServerUrl = prefs.getString("server_url", "")
     val savedServerUrlStr = if (savedServerUrl.isNullOrBlank()) "https://rarecoll-1.onrender.com" else savedServerUrl
@@ -120,6 +122,7 @@ fun CollectionApp() {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var mediaFilter by remember { mutableStateOf(MediaFilter.ALL) }
+    var searchQuery by remember { mutableStateOf("") }
 
     // Cinematic Intro & Loading States
     var appState by remember { mutableStateOf(AppState.SPLASH) }
@@ -173,7 +176,8 @@ fun CollectionApp() {
         busy = true
         try {
             val arr = withContext(Dispatchers.IO) {
-                val u = base.trimEnd('/') + "/posts?collection=" + URLEncoder.encode(id, "UTF-8")
+                val qParam = if (searchQuery.isNotBlank()) "&q=" + URLEncoder.encode(searchQuery, "UTF-8") else ""
+                val u = base.trimEnd('/') + "/posts?collection=" + URLEncoder.encode(id, "UTF-8") + qParam
                 http.newCall(Request.Builder().url(u).build()).execute().use { r ->
                     if (!r.isSuccessful) throw Exception("Server error ${r.code}")
                     JSONObject(r.body?.string() ?: "{}").optJSONArray("items")
@@ -218,11 +222,17 @@ fun CollectionApp() {
         }
     }
 
+    LaunchedEffect(selected?.id, base, searchQuery) {
+        val s = selected ?: return@LaunchedEffect
+        refresh(s.id)
+    }
+
+    // Auto-refresh timer every 15s
     LaunchedEffect(selected?.id, base) {
         val s = selected ?: return@LaunchedEffect
         while (true) {
-            refresh(s.id)
             delay(15000)
+            refresh(s.id)
         }
     }
 
@@ -330,7 +340,7 @@ fun CollectionApp() {
 
                                 Spacer(Modifier.weight(1f))
                                 Text(
-                                    "ADMIN CONTROLLED • READ-ONLY",
+                                    "LUXURY EDITION • HIGH PERFORMANCE 1.7",
                                     color = DeepGrayText,
                                     fontSize = 8.5.sp,
                                     letterSpacing = 2.sp,
@@ -362,10 +372,45 @@ fun CollectionApp() {
                                         Text(s.title, color = PlatinumWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                         Text("COLLECTION FEED", color = TitaniumGray, fontSize = 9.sp, letterSpacing = 2.sp)
                                     }
+                                    IconButton(onClick = {
+                                        coroutineScope.launch {
+                                            refresh(s.id)
+                                        }
+                                    }) {
+                                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = MetallicSilver)
+                                    }
                                     IconButton(onClick = { settings = true }) {
                                         Icon(Icons.Default.Settings, contentDescription = "Settings", tint = MetallicSilver)
                                     }
                                 }
+
+                                // Search Bar
+                                OutlinedTextField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    singleLine = true,
+                                    placeholder = { Text("Search collection posts...", color = TitaniumGray) },
+                                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = TitaniumGray) },
+                                    trailingIcon = {
+                                        if (searchQuery.isNotBlank()) {
+                                            IconButton(onClick = { searchQuery = "" }) {
+                                                Icon(Icons.Default.Clear, contentDescription = "Clear", tint = TitaniumGray)
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = PlatinumWhite,
+                                        unfocusedTextColor = MetallicSilver,
+                                        focusedBorderColor = MetallicSilver,
+                                        unfocusedBorderColor = SubtleBorder,
+                                        focusedContainerColor = GraphitePanel,
+                                        unfocusedContainerColor = GraphitePanel
+                                    )
+                                )
+
+                                Spacer(Modifier.height(12.dp))
 
                                 Surface(
                                     shape = RoundedCornerShape(18.dp),
@@ -410,7 +455,7 @@ fun CollectionApp() {
                                             }
                                             Spacer(Modifier.height(12.dp))
                                             Text(
-                                                if (message.isNotBlank()) message else "No content matches this filter.",
+                                                if (message.isNotBlank()) message else "No content matches your search.",
                                                 color = PlatinumWhite,
                                                 fontSize = 13.5.sp,
                                                 fontWeight = FontWeight.Medium
