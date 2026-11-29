@@ -11,6 +11,7 @@ import androidx.annotation.OptIn
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,6 +21,8 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -62,6 +65,7 @@ import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.Request
+import okhttp3.Response
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -169,11 +173,10 @@ fun CollectionApp() {
         appState = AppState.MAIN
     }
 
-    // Media Review Dialog States
-    var previewPhotoUrl by remember { mutableStateOf<String?>(null) }
-    var previewPhotoTitle by remember { mutableStateOf("") }
-    var previewVideoUrl by remember { mutableStateOf<String?>(null) }
-    var previewVideoTitle by remember { mutableStateOf("") }
+    // Media Gallery Dialog States (Supports swiping next/previous between all post media items)
+    var activeGalleryMedia by remember { mutableStateOf<List<String>?>(null) }
+    var activeGalleryIndex by remember { mutableIntStateOf(0) }
+    var activeGalleryTitle by remember { mutableStateOf("") }
 
     // Community Member Media Upload States
     var pendingMediaUri by remember { mutableStateOf<Uri?>(null) }
@@ -210,7 +213,7 @@ fun CollectionApp() {
         try {
             val arr = withContext(Dispatchers.IO) {
                 val u = base.trimEnd('/') + "/posts?collection=" + URLEncoder.encode(id, "UTF-8")
-                http.newCall(Request.Builder().url(u).build()).execute().use { r ->
+                http.newCall(Request.Builder().url(u).build()).execute().use { r: Response ->
                     if (!r.isSuccessful) throw Exception("Server error ${r.code}")
                     JSONObject(r.body?.string() ?: "{}").optJSONArray("items")
                 }
@@ -398,7 +401,7 @@ fun CollectionApp() {
                                 }
 
                                 Text(
-                                    "COMMUNITY LOUNGE ALLOWS MEMBER PHOTO & VIDEO UPLOADS",
+                                    "SWIPEABLE MEDIA GALLERY & ALBUM FEED",
                                     color = DeepGrayText,
                                     fontSize = 8.5.sp,
                                     letterSpacing = 2.sp,
@@ -451,7 +454,7 @@ fun CollectionApp() {
                                         }
                                     }
 
-                                    // Community Member Photo & Video Upload Action Card
+                                    // Community Member Media Upload Action Card
                                     if (s.allowMemberMedia) {
                                         Surface(
                                             onClick = { mediaPickerLauncher.launch("*/*") },
@@ -523,13 +526,10 @@ fun CollectionApp() {
                                             items(filteredPosts, key = { it.id }) { p ->
                                                 PostCardItem(
                                                     post = p,
-                                                    onPhotoClick = { url ->
-                                                        previewPhotoUrl = url
-                                                        previewPhotoTitle = p.title.ifBlank { "Photo Review" }
-                                                    },
-                                                    onVideoClick = { url ->
-                                                        previewVideoUrl = url
-                                                        previewVideoTitle = p.title.ifBlank { "Video Review" }
+                                                    onMediaClick = { urls, index ->
+                                                        activeGalleryMedia = urls
+                                                        activeGalleryIndex = index
+                                                        activeGalleryTitle = p.title.ifBlank { "Media Gallery" }
                                                     }
                                                 )
                                             }
@@ -543,19 +543,13 @@ fun CollectionApp() {
             }
         }
 
-        if (previewPhotoUrl != null) {
-            PhotoViewerDialog(
-                url = previewPhotoUrl!!,
-                title = previewPhotoTitle,
-                onDismiss = { previewPhotoUrl = null }
-            )
-        }
-
-        if (previewVideoUrl != null) {
-            VideoViewerDialog(
-                url = previewVideoUrl!!,
-                title = previewVideoTitle,
-                onDismiss = { previewVideoUrl = null }
+        // Swipeable Media Gallery Dialog (Allows scrolling/swiping next/previous between photos and videos)
+        if (activeGalleryMedia != null) {
+            MediaGalleryDialog(
+                mediaUrls = activeGalleryMedia!!,
+                initialIndex = activeGalleryIndex,
+                title = activeGalleryTitle,
+                onDismiss = { activeGalleryMedia = null }
             )
         }
 
@@ -631,7 +625,7 @@ fun CollectionApp() {
                                         .post(body)
                                         .build()
 
-                                    http.newCall(req).execute().use { r ->
+                                    http.newCall(req).execute().use { r: Response ->
                                         if (r.isSuccessful) {
                                             withContext(Dispatchers.Main) {
                                                 uploadingMedia = false
@@ -741,7 +735,7 @@ fun HtanKyaMlChatScreen(
         try {
             val u = serverUrl.trimEnd('/') + "/channels/htankyaml/chat"
             val jsonStr = withContext(Dispatchers.IO) {
-                http.newCall(Request.Builder().url(u).build()).execute().use { r ->
+                http.newCall(Request.Builder().url(u).build()).execute().use { r: Response ->
                     if (r.isSuccessful) r.body?.string() ?: "{}" else "{}"
                 }
             }
@@ -911,7 +905,7 @@ fun HtanKyaMlChatScreen(
                                     .url(serverUrl.trimEnd('/') + "/channels/htankyaml/chat")
                                     .post(formBody)
                                     .build()
-                                client.newCall(req).execute().use { r ->
+                                client.newCall(req).execute().use { r: Response ->
                                     if (r.isSuccessful) {
                                         loadMessages()
                                     }
@@ -1173,8 +1167,7 @@ fun FilterChipItem(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 fun PostCardItem(
     post: Post,
-    onPhotoClick: (String) -> Unit,
-    onVideoClick: (String) -> Unit
+    onMediaClick: (List<String>, Int) -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(18.dp),
@@ -1194,8 +1187,7 @@ fun PostCardItem(
                 Spacer(Modifier.height(10.dp))
                 TelegramMediaAlbumGrid(
                     mediaUrls = post.mediaUrls,
-                    onPhotoClick = onPhotoClick,
-                    onVideoClick = onVideoClick
+                    onMediaClick = onMediaClick
                 )
             }
 
@@ -1206,51 +1198,50 @@ fun PostCardItem(
 }
 
 /**
- * Telegram-Style Media Album Grid
+ * Telegram-Style Media Album Grid with Pager Gallery Support
  */
 @Composable
 fun TelegramMediaAlbumGrid(
     mediaUrls: List<String>,
-    onPhotoClick: (String) -> Unit,
-    onVideoClick: (String) -> Unit
+    onMediaClick: (List<String>, Int) -> Unit
 ) {
     val size = mediaUrls.size
     when (size) {
         1 -> {
             Box(Modifier.fillMaxWidth().height(240.dp)) {
-                SingleMediaCell(url = mediaUrls[0], onPhotoClick = onPhotoClick, onVideoClick = onVideoClick)
+                SingleMediaCell(url = mediaUrls[0], index = 0, mediaUrls = mediaUrls, onMediaClick = onMediaClick)
             }
         }
         2 -> {
             Row(Modifier.fillMaxWidth().height(180.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.weight(1f).fillMaxHeight()) { SingleMediaCell(mediaUrls[0], onPhotoClick, onVideoClick, isGrid = true) }
-                Box(Modifier.weight(1f).fillMaxHeight()) { SingleMediaCell(mediaUrls[1], onPhotoClick, onVideoClick, isGrid = true) }
+                Box(Modifier.weight(1f).fillMaxHeight()) { SingleMediaCell(mediaUrls[0], 0, mediaUrls, onMediaClick, isGrid = true) }
+                Box(Modifier.weight(1f).fillMaxHeight()) { SingleMediaCell(mediaUrls[1], 1, mediaUrls, onMediaClick, isGrid = true) }
             }
         }
         3 -> {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.fillMaxWidth().height(170.dp)) { SingleMediaCell(mediaUrls[0], onPhotoClick, onVideoClick, isGrid = true) }
+                Box(Modifier.fillMaxWidth().height(170.dp)) { SingleMediaCell(mediaUrls[0], 0, mediaUrls, onMediaClick, isGrid = true) }
                 Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(Modifier.weight(1f).fillMaxHeight()) { SingleMediaCell(mediaUrls[1], onPhotoClick, onVideoClick, isGrid = true) }
-                    Box(Modifier.weight(1f).fillMaxHeight()) { SingleMediaCell(mediaUrls[2], onPhotoClick, onVideoClick, isGrid = true) }
+                    Box(Modifier.weight(1f).fillMaxHeight()) { SingleMediaCell(mediaUrls[1], 1, mediaUrls, onMediaClick, isGrid = true) }
+                    Box(Modifier.weight(1f).fillMaxHeight()) { SingleMediaCell(mediaUrls[2], 2, mediaUrls, onMediaClick, isGrid = true) }
                 }
             }
         }
         else -> {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(Modifier.fillMaxWidth().height(130.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(Modifier.weight(1f).fillMaxHeight()) { SingleMediaCell(mediaUrls[0], onPhotoClick, onVideoClick, isGrid = true) }
-                    Box(Modifier.weight(1f).fillMaxHeight()) { SingleMediaCell(mediaUrls[1], onPhotoClick, onVideoClick, isGrid = true) }
+                    Box(Modifier.weight(1f).fillMaxHeight()) { SingleMediaCell(mediaUrls[0], 0, mediaUrls, onMediaClick, isGrid = true) }
+                    Box(Modifier.weight(1f).fillMaxHeight()) { SingleMediaCell(mediaUrls[1], 1, mediaUrls, onMediaClick, isGrid = true) }
                 }
                 Row(Modifier.fillMaxWidth().height(130.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(Modifier.weight(1f).fillMaxHeight()) { SingleMediaCell(mediaUrls[2], onPhotoClick, onVideoClick, isGrid = true) }
+                    Box(Modifier.weight(1f).fillMaxHeight()) { SingleMediaCell(mediaUrls[2], 2, mediaUrls, onMediaClick, isGrid = true) }
                     Box(
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
                     ) {
                         val extra = size - 3
-                        SingleMediaCell(mediaUrls[3], onPhotoClick, onVideoClick, isGrid = true)
+                        SingleMediaCell(mediaUrls[3], 3, mediaUrls, onMediaClick, isGrid = true)
                         if (extra > 1) {
                             Box(
                                 Modifier
@@ -1258,12 +1249,7 @@ fun TelegramMediaAlbumGrid(
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(Color.Black.copy(alpha = 0.65f))
                                     .clickable {
-                                        val url = mediaUrls[3]
-                                        if (isVideoUrl(url)) {
-                                            onVideoClick(url)
-                                        } else {
-                                            onPhotoClick(url)
-                                        }
+                                        onMediaClick(mediaUrls, 3)
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -1285,8 +1271,9 @@ fun TelegramMediaAlbumGrid(
 @Composable
 fun SingleMediaCell(
     url: String,
-    onPhotoClick: (String) -> Unit,
-    onVideoClick: (String) -> Unit,
+    index: Int,
+    mediaUrls: List<String>,
+    onMediaClick: (List<String>, Int) -> Unit,
     isGrid: Boolean = false
 ) {
     val ctx = LocalContext.current
@@ -1299,7 +1286,7 @@ fun SingleMediaCell(
             .background(OledBlack)
             .border(0.8.dp, SubtleBorder, RoundedCornerShape(if (isGrid) 10.dp else 14.dp))
             .clickable {
-                if (isVideo) onVideoClick(url) else onPhotoClick(url)
+                onMediaClick(mediaUrls, index)
             }
     ) {
         if (!isVideo) {
@@ -1349,12 +1336,19 @@ fun SingleMediaCell(
     }
 }
 
+/**
+ * Swipeable Media Gallery Dialog (Allows swiping next/previous between all post photos and videos)
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun PhotoViewerDialog(url: String, title: String, onDismiss: () -> Unit) {
+fun MediaGalleryDialog(
+    mediaUrls: List<String>,
+    initialIndex: Int,
+    title: String,
+    onDismiss: () -> Unit
+) {
+    val pagerState = rememberPagerState(initialPage = initialIndex, pageCount = { mediaUrls.size })
     val ctx = LocalContext.current
-    var scale by remember { mutableFloatStateOf(1f) }
-    var offsetX by remember { mutableFloatStateOf(0f) }
-    var offsetY by remember { mutableFloatStateOf(0f) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -1365,51 +1359,21 @@ fun PhotoViewerDialog(url: String, title: String, onDismiss: () -> Unit) {
                 .fillMaxSize()
                 .background(OledBlack)
         ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .pointerInput(Unit) {
-                        detectTransformGestures { _, pan, zoom, _ ->
-                            scale = (scale * zoom).coerceIn(1f, 5f)
-                            if (scale > 1f) {
-                                offsetX += pan.x
-                                offsetY += pan.y
-                            } else {
-                                offsetX = 0f
-                                offsetY = 0f
-                            }
-                        }
-                    }
-                    .pointerInput(Unit) {
-                        detectTapGestures(
-                            onDoubleTap = {
-                                if (scale > 1f) {
-                                    scale = 1f
-                                    offsetX = 0f
-                                    offsetY = 0f
-                                } else {
-                                    scale = 2.5f
-                                }
-                            }
-                        )
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                AsyncImage(
-                    model = url,
-                    contentDescription = title,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer(
-                            scaleX = scale,
-                            scaleY = scale,
-                            translationX = offsetX,
-                            translationY = offsetY
-                        )
-                )
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize()
+            ) { page ->
+                val url = mediaUrls[page]
+                val isVideo = isVideoUrl(url)
+
+                if (!isVideo) {
+                    ZoomablePhotoView(url = url, title = title)
+                } else {
+                    FullscreenVideoPlayerPage(url = url)
+                }
             }
 
+            // Top Control Bar
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -1423,47 +1387,90 @@ fun PhotoViewerDialog(url: String, title: String, onDismiss: () -> Unit) {
                     Icon(Icons.Default.Close, contentDescription = "Close", tint = PlatinumWhite)
                 }
                 Spacer(Modifier.width(8.dp))
-                Text(
-                    title,
-                    color = PlatinumWhite,
-                    fontSize = 15.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        title.ifBlank { "Media Gallery" },
+                        color = PlatinumWhite,
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        "Item ${pagerState.currentPage + 1} of ${mediaUrls.size}",
+                        color = MetallicSilver,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
                 IconButton(onClick = {
+                    val currentUrl = mediaUrls.getOrNull(pagerState.currentPage) ?: return@IconButton
                     runCatching {
-                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(currentUrl)))
                     }
                 }) {
                     Icon(Icons.Default.Download, contentDescription = "Open / Download", tint = MetallicSilver)
                 }
             }
-
-            Surface(
-                color = GraphiteElevated.copy(alpha = 0.9f),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(0.8.dp, SubtleBorder),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 20.dp)
-            ) {
-                Text(
-                    "Pinch to zoom • Double tap to reset",
-                    color = TitaniumGray,
-                    fontSize = 11.sp,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                )
-            }
         }
+    }
+}
+
+@Composable
+fun ZoomablePhotoView(url: String, title: String) {
+    var scale by remember { mutableFloatStateOf(1f) }
+    var offsetX by remember { mutableFloatStateOf(0f) }
+    var offsetY by remember { mutableFloatStateOf(0f) }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                detectTransformGestures { _, pan, zoom, _ ->
+                    scale = (scale * zoom).coerceIn(1f, 5f)
+                    if (scale > 1f) {
+                        offsetX += pan.x
+                        offsetY += pan.y
+                    } else {
+                        offsetX = 0f
+                        offsetY = 0f
+                    }
+                }
+            }
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onDoubleTap = {
+                        if (scale > 1f) {
+                            scale = 1f
+                            offsetX = 0f
+                            offsetY = 0f
+                        } else {
+                            scale = 2.5f
+                        }
+                    }
+                )
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        AsyncImage(
+            model = url,
+            contentDescription = title,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer(
+                    scaleX = scale,
+                    scaleY = scale,
+                    translationX = offsetX,
+                    translationY = offsetY
+                )
+        )
     }
 }
 
 @OptIn(UnstableApi::class)
 @Composable
-fun VideoViewerDialog(url: String, title: String, onDismiss: () -> Unit) {
+fun FullscreenVideoPlayerPage(url: String) {
     val ctx = LocalContext.current
     var exoPlayer by remember { mutableStateOf<ExoPlayer?>(null) }
 
@@ -1479,62 +1486,25 @@ fun VideoViewerDialog(url: String, title: String, onDismiss: () -> Unit) {
         }
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(OledBlack),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(OledBlack)
-        ) {
-            AndroidView(
-                factory = { context ->
-                    PlayerView(context).apply {
-                        useController = true
-                        setShowNextButton(false)
-                        setShowPreviousButton(false)
-                        player = exoPlayer
-                    }
-                },
-                update = { view ->
-                    view.player = exoPlayer
-                },
-                modifier = Modifier.fillMaxSize()
-            )
-
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .background(Brush.verticalGradient(listOf(OledBlack.copy(alpha = 0.9f), Color.Transparent)))
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = "Close Player", tint = PlatinumWhite)
+        AndroidView(
+            factory = { context ->
+                PlayerView(context).apply {
+                    useController = true
+                    setShowNextButton(false)
+                    setShowPreviousButton(false)
+                    player = exoPlayer
                 }
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        title,
-                        color = PlatinumWhite,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text("Cinematic Video Review", color = MetallicSilver, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                }
-                IconButton(onClick = {
-                    runCatching {
-                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                    }
-                }) {
-                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Open External Player", tint = MetallicSilver)
-                }
-            }
-        }
+            },
+            update = { view ->
+                view.player = exoPlayer
+            },
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }
