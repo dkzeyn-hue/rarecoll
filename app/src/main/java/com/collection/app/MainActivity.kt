@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
 fun CollectionApp() {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("collection", 0) }
-    var base by remember { mutableStateOf(prefs.getString("server_url", "") ?: "") }
+    var base by remember { mutableStateOf(prefs.getString("server_url", "https://rarecoll-1.onrender.com") ?: "https://rarecoll-1.onrender.com") }
     var settings by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Shelf?>(null) }
     var posts by remember { mutableStateOf<List<Post>>(emptyList()) }
