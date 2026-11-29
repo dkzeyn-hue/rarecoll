@@ -30,7 +30,7 @@ if not KEY or len(KEY) < 16 or KEY.startswith("CHANGE-THIS"):
 LIMIT = LIMIT_MB * 1024 * 1024
 DB = DATA / "collection.db"
 
-app = FastAPI(title="COLLECTION", version="1.5")
+app = FastAPI(title="COLLECTION", version="1.6")
 
 def conn():
     c = sqlite3.connect(DB)
@@ -47,13 +47,6 @@ with conn() as c:
         media_type TEXT NOT NULL CHECK(media_type IN ('text','image','video','mixed')),
         created_at TEXT NOT NULL,
         published INTEGER NOT NULL DEFAULT 1
-    )""")
-    c.execute("""CREATE TABLE IF NOT EXISTS comments(
-        id TEXT PRIMARY KEY,
-        post_id TEXT NOT NULL,
-        author TEXT NOT NULL DEFAULT 'Member',
-        body TEXT NOT NULL,
-        created_at TEXT NOT NULL
     )""")
 
 def auth(k):
@@ -99,38 +92,6 @@ def posts(collection: str | None = None):
             args = (collection,)
         rows = c.execute(sql + " ORDER BY created_at DESC LIMIT 200", args).fetchall()
     return {"items": [dto(r) for r in rows]}
-
-@app.get("/posts/{pid}/comments")
-def get_comments(pid: str):
-    with conn() as c:
-        rows = c.execute("SELECT * FROM comments WHERE post_id=? ORDER BY created_at ASC", (pid,)).fetchall()
-    return {"items": [dict(r) for r in rows]}
-
-@app.post("/posts/{pid}/comments")
-async def add_comment(pid: str, author: str = Form("Member"), body: str = Form(...)):
-    if not body.strip():
-        raise HTTPException(400, "Comment cannot be empty")
-    cid = str(uuid.uuid4())
-    created = datetime.now(timezone.utc).isoformat()
-    clean_author = author.strip()[:40] if author.strip() else "Member"
-    clean_body = body.strip()[:1000]
-    with conn() as c:
-        p = c.execute("SELECT id FROM posts WHERE id=?", (pid,)).fetchone()
-        if not p:
-            raise HTTPException(404, "Post not found")
-        c.execute("INSERT INTO comments VALUES (?,?,?,?,?)", (cid, pid, clean_author, clean_body, created))
-        row = c.execute("SELECT * FROM comments WHERE id=?", (cid,)).fetchone()
-    return dict(row)
-
-@app.delete("/admin/comments/{cid}")
-def delete_comment(cid: str, x_admin_key: str | None = Header(default=None)):
-    auth(x_admin_key)
-    with conn() as c:
-        c.execute("SELECT id FROM comments WHERE id=?", (cid,))
-        if not c.fetchone():
-            raise HTTPException(404, "Comment not found")
-        c.execute("DELETE FROM comments WHERE id=?", (cid,))
-    return {"deleted": True}
 
 @app.get("/media/{filename}")
 def media(filename: str):
@@ -211,7 +172,6 @@ def delete(pid: str, x_admin_key: str | None = Header(default=None)):
         if not row:
             raise HTTPException(404, "Post not found")
         c.execute("DELETE FROM posts WHERE id=?", (pid,))
-        c.execute("DELETE FROM comments WHERE post_id=?", (pid,))
 
         raw_media = row["media_name"]
         if raw_media:
@@ -238,18 +198,16 @@ def panel():
     return PANEL
 
 PANEL = r'''<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RARE COLLECTION · Admin Panel</title><style>
-*{box-sizing:border-box}body{margin:0;background:#050505;color:#f2f2f7;font:15px system-ui}main{max-width:920px;margin:auto;padding:24px}h1{letter-spacing:3.5px;font-size:24px;margin-bottom:4px}.muted{color:#8e8e93;font-size:13px}.card{background:#171717;border:1px solid #2c2c30;border-radius:20px;padding:22px;margin:16px 0}input,textarea,select,button{font:inherit;border-radius:12px;padding:13px;border:1px solid #3a3a40;background:#101014;color:white;width:100%;margin:8px 0}input:focus,textarea:focus,select:focus{outline:none;border-color:#c0c0c0}button{background:#c0c0c0;color:#050505;font-weight:700;border:0;cursor:pointer;transition:opacity 0.2s}button:hover{opacity:0.9}.danger{background:#8c3541;color:white;width:auto;padding:6px 12px;font-size:12px;border-radius:8px}.post{border-top:1px solid #2c2c30;padding:16px 0;overflow-wrap:anywhere}.comment-item{background:#101014;border:1px solid #2c2c30;border-radius:10px;padding:10px;margin:6px 0;font-size:13px}.file-drop{border:2px dashed #3a3a40;border-radius:14px;padding:20px;text-align:center;background:#101014;cursor:pointer;margin:8px 0}.file-drop:hover{border-color:#c0c0c0}@media(max-width:560px){main{padding:14px}}</style></head><body><main><h1>RARE COLLECTION</h1><div class="muted">LUXURY ADMIN PANEL · COMMENTS & MULTI-MEDIA UPLOAD</div>
+*{box-sizing:border-box}body{margin:0;background:#050505;color:#f2f2f7;font:15px system-ui}main{max-width:920px;margin:auto;padding:24px}h1{letter-spacing:3.5px;font-size:24px;margin-bottom:4px}.muted{color:#8e8e93;font-size:13px}.card{background:#171717;border:1px solid #2c2c30;border-radius:20px;padding:22px;margin:16px 0}input,textarea,select,button{font:inherit;border-radius:12px;padding:13px;border:1px solid #3a3a40;background:#101014;color:white;width:100%;margin:8px 0}input:focus,textarea:focus,select:focus{outline:none;border-color:#c0c0c0}button{background:#c0c0c0;color:#050505;font-weight:700;border:0;cursor:pointer;transition:opacity 0.2s}button:hover{opacity:0.9}.danger{background:#8c3541;color:white;width:auto;padding:8px 14px;font-size:13px;border-radius:8px}.post{border-top:1px solid #2c2c30;padding:16px 0;overflow-wrap:anywhere}.file-drop{border:2px dashed #3a3a40;border-radius:14px;padding:20px;text-align:center;background:#101014;cursor:pointer;margin:8px 0}.file-drop:hover{border-color:#c0c0c0}@media(max-width:560px){main{padding:14px}}</style></head><body><main><h1>RARE COLLECTION</h1><div class="muted">LUXURY ADMIN PANEL · MULTI-MEDIA ALBUM UPLOAD (500MB LIMIT)</div>
 <section class="card" id="login"><h3>Admin access</h3><input id="key" type="password" placeholder="Admin Key"><button onclick="login()">UNLOCK PANEL</button><div id="loginmsg" class="muted" style="margin-top:8px"></div></section>
-<section class="card" id="editor" hidden><h2>Create Group Post</h2><div class="muted">Upload multiple photos & videos at once. Members can comment on posts.</div><select id="collection"><option value="rare">Rare Collection</option><option value="gang">Gang</option><option value="night">ညဉ့်ငှက်နဲ့လူပျို</option></select><input id="title" maxlength="180" placeholder="Post title (optional)"><textarea id="body" rows="4" maxlength="10000" placeholder="Write something..."></textarea><select id="type"><option value="mixed">Auto detect (Photos & Videos)</option><option value="image">Photos only</option><option value="video">Videos only</option></select><div class="file-drop" onclick="$('file').click()"><div style="font-weight:bold;color:#f2f2f7">📁 Click to select multiple photos & videos</div><div class="muted" id="fileCount" style="margin-top:4px">No files chosen</div></div><input id="file" type="file" multiple style="display:none" onchange="updateFileCount()"><button onclick="publish()">PUBLISH GROUP POST</button><div id="msg" class="muted" style="margin-top:8px"></div><h2 style="margin-top:28px">Published posts & Comments</h2><button onclick="refresh()">REFRESH LIST</button><div id="posts"></div><button class="danger" onclick="logout()" style="margin-top:20px">LOCK PANEL</button></section></main>
+<section class="card" id="editor" hidden><h2>Create Group Post</h2><div class="muted">Upload multiple photos & videos at once. Members are read-only.</div><select id="collection"><option value="rare">Rare Collection</option><option value="gang">Gang</option><option value="night">ညဉ့်ငှက်နဲ့လူပျို</option></select><input id="title" maxlength="180" placeholder="Post title (optional)"><textarea id="body" rows="4" maxlength="10000" placeholder="Write something..."></textarea><select id="type"><option value="mixed">Auto detect (Photos & Videos)</option><option value="image">Photos only</option><option value="video">Videos only</option></select><div class="file-drop" onclick="$('file').click()"><div style="font-weight:bold;color:#f2f2f7">📁 Click to select multiple photos & videos</div><div class="muted" id="fileCount" style="margin-top:4px">No files chosen</div></div><input id="file" type="file" multiple style="display:none" onchange="updateFileCount()"><button onclick="publish()">PUBLISH GROUP POST</button><div id="msg" class="muted" style="margin-top:8px"></div><h2 style="margin-top:28px">Published posts</h2><button onclick="refresh()">REFRESH LIST</button><div id="posts"></div><button class="danger" onclick="logout()" style="margin-top:20px">LOCK PANEL</button></section></main>
 <script>
 let key='';const $=id=>document.getElementById(id);async function api(path,opt={}){opt.headers={...(opt.headers||{}),'X-Admin-Key':key};let r=await fetch(path,opt),j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.detail||r.statusText);return j}
 async function login(){key=$('key').value;try{await api('/admin/list');sessionStorage.setItem('collection_admin_key',key);$('login').hidden=true;$('editor').hidden=false;refresh()}catch(e){$('loginmsg').textContent=e.message;key=''}}
 function updateFileCount(){let files=$('file').files;$('fileCount').textContent=files.length?files.length+' file(s) selected':'No files chosen';}
 async function publish(){try{let f=new FormData();f.append('collection_id',$('collection').value);f.append('title',$('title').value);f.append('body',$('body').value);f.append('media_type',$('type').value);let files=$('file').files;for(let i=0;i<files.length;i++){f.append('uploads',files[i])}await api('/admin/posts',{method:'POST',body:f});$('msg').textContent='Published group post successfully!';$('title').value='';$('body').value='';$('file').value='';updateFileCount();refresh()}catch(e){$('msg').textContent=e.message}}
-async function refresh(){try{let j=await api('/admin/list');let html='';for(let p of j.items){let cRes=await fetch('/posts/'+p.id+'/comments');let cJson=await cRes.json().catch(()=>({items:[]}));let commentsHtml=(cJson.items||[]).map(c=>'<div class="comment-item"><b>'+esc(c.author)+'</b>: '+esc(c.body)+'<br><span class="muted">'+esc(c.created_at.take?.(16)||c.created_at)+'</span> <button class="danger" onclick="removeComment(\''+c.id+'\')">Delete</button></div>').join('')||'<div class="muted">No comments yet.</div>';html+='<div class="post"><b>'+esc(p.title||p.media_type)+'</b><div class="muted">'+esc(p.collection_id)+' · '+esc(p.created_at)+'</div><p>'+esc(p.body||'')+'</p>'+(p.media_urls&&p.media_urls.length?p.media_urls.map(u=>'<a style="color:#c0c0c0;display:block;margin-top:4px" target="_blank" href="'+u+'">Open media: '+u+'</a>').join(''):'')+'<h4 style="margin:10px 0 4px">Comments:</h4>'+commentsHtml+'<button class="danger" onclick="removePost(\''+p.id+'\')" style="margin-top:10px">DELETE POST</button></div>'} $('posts').innerHTML=html||'<p class="muted">No posts yet.</p>'}catch(e){$('posts').textContent=e.message}}
-async function removePost(id){if(!confirm('Delete this post?'))return;try{await api('/admin/posts/'+id,{method:'DELETE'});refresh()}catch(e){alert(e.message)}}
-async function removeComment(cid){if(!confirm('Delete this comment?'))return;try{let r=await fetch('/admin/comments/'+cid,{method:'DELETE',headers:{'X-Admin-Key':key}});if(!r.ok)throw Error('Failed');refresh()}catch(e){alert(e.message)}}
-function esc(s){return String(s).replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\\"':'&quot;'}[c]))}function logout(){sessionStorage.removeItem('collection_admin_key');key='';$('editor').hidden=true;$('login').hidden=false;$('key').value=''}key=sessionStorage.getItem('collection_admin_key')||'';if(key)login();
+async function refresh(){try{let j=await api('/admin/list');$('posts').innerHTML=j.items.map(p=>'<div class="post"><b>'+esc(p.title||p.media_type)+'</b><div class="muted">'+esc(p.collection_id)+' · '+esc(p.created_at)+'</div><p>'+esc(p.body||'')+'</p>'+(p.media_urls&&p.media_urls.length?p.media_urls.map(u=>'<a style="color:#c0c0c0;display:block;margin-top:4px" target="_blank" href="'+u+'">Open media: '+u+'</a>').join(''):'')+'<button class="danger" onclick="removePost(\''+p.id+'\')" style="margin-top:8px">DELETE</button></div>').join('')||'<p class="muted">No posts yet.</p>'}catch(e){$('posts').textContent=e.message}}
+async function removePost(id){if(!confirm('Delete this post?'))return;try{await api('/admin/posts/'+id,{method:'DELETE'});refresh()}catch(e){alert(e.message)}}function esc(s){return String(s).replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\\"':'&quot;'}[c]))}function logout(){sessionStorage.removeItem('collection_admin_key');key='';$('editor').hidden=true;$('login').hidden=false;$('key').value=''}key=sessionStorage.getItem('collection_admin_key')||'';if(key)login();
 </script></body></html>'''
 
 if __name__ == "__main__":
