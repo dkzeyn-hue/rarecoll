@@ -60,8 +60,8 @@ import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -139,7 +139,6 @@ fun CollectionApp() {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var mediaFilter by remember { mutableStateOf(MediaFilter.ALL) }
-    var searchQuery by remember { mutableStateOf("") }
 
     // Cinematic Intro & Loading States
     var appState by remember { mutableStateOf(AppState.SPLASH) }
@@ -210,8 +209,7 @@ fun CollectionApp() {
         busy = true
         try {
             val arr = withContext(Dispatchers.IO) {
-                val qParam = if (searchQuery.isNotBlank()) "&q=" + URLEncoder.encode(searchQuery, "UTF-8") else ""
-                val u = base.trimEnd('/') + "/posts?collection=" + URLEncoder.encode(id, "UTF-8") + qParam
+                val u = base.trimEnd('/') + "/posts?collection=" + URLEncoder.encode(id, "UTF-8")
                 http.newCall(Request.Builder().url(u).build()).execute().use { r ->
                     if (!r.isSuccessful) throw Exception("Server error ${r.code}")
                     JSONObject(r.body?.string() ?: "{}").optJSONArray("items")
@@ -256,7 +254,7 @@ fun CollectionApp() {
         }
     }
 
-    LaunchedEffect(selected?.id, base, searchQuery) {
+    LaunchedEffect(selected?.id, base) {
         val s = selected ?: return@LaunchedEffect
         if (!s.isChat) {
             refresh(s.id)
@@ -486,53 +484,7 @@ fun CollectionApp() {
                                         }
                                     }
 
-                                    OutlinedTextField(
-                                        value = searchQuery,
-                                        onValueChange = { searchQuery = it },
-                                        singleLine = true,
-                                        placeholder = { Text("Search channel posts...", color = TitaniumGray) },
-                                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = TitaniumGray) },
-                                        trailingIcon = {
-                                            if (searchQuery.isNotBlank()) {
-                                                IconButton(onClick = { searchQuery = "" }) {
-                                                    Icon(Icons.Default.Clear, contentDescription = "Clear", tint = TitaniumGray)
-                                                }
-                                            }
-                                        },
-                                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                                        shape = RoundedCornerShape(14.dp),
-                                        colors = OutlinedTextFieldDefaults.colors(
-                                            focusedTextColor = PlatinumWhite,
-                                            unfocusedTextColor = MetallicSilver,
-                                            focusedBorderColor = MetallicSilver,
-                                            unfocusedBorderColor = SubtleBorder,
-                                            focusedContainerColor = GraphitePanel,
-                                            unfocusedContainerColor = GraphitePanel
-                                        )
-                                    )
-
-                                    Spacer(Modifier.height(12.dp))
-
-                                    Surface(
-                                        shape = RoundedCornerShape(18.dp),
-                                        color = GraphitePanel,
-                                        border = BorderStroke(1.dp, SubtleBorder),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Row(
-                                            Modifier.padding(16.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(s.symbol, color = MetallicSilver, fontSize = 28.sp)
-                                            Spacer(Modifier.width(14.dp))
-                                            Column {
-                                                Text("Latest updates", color = PlatinumWhite, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                                Text(if (s.allowMemberVideo) "Community shared videos" else "Posts published by admins", color = TitaniumGray, fontSize = 11.sp)
-                                            }
-                                        }
-                                    }
-
-                                    Spacer(Modifier.height(14.dp))
+                                    Spacer(Modifier.height(4.dp))
 
                                     Row(
                                         Modifier
@@ -556,7 +508,7 @@ fun CollectionApp() {
                                                 }
                                                 Spacer(Modifier.height(12.dp))
                                                 Text(
-                                                    if (message.isNotBlank()) message else "No content matches your search.",
+                                                    if (message.isNotBlank()) message else "No content published yet.",
                                                     color = PlatinumWhite,
                                                     fontSize = 13.5.sp,
                                                     fontWeight = FontWeight.Medium
@@ -768,9 +720,6 @@ fun CollectionApp() {
     }
 }
 
-/**
- * Htan Kya Ml Live Chat Room Screen (Members can chat and pick their name)
- */
 @Composable
 fun HtanKyaMlChatScreen(
     channelTitle: String,
