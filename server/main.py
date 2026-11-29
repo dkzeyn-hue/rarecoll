@@ -30,7 +30,7 @@ if not KEY or len(KEY) < 16 or KEY.startswith("CHANGE-THIS"):
 LIMIT = LIMIT_MB * 1024 * 1024
 DB = DATA / "collection.db"
 
-app = FastAPI(title="RARE COLLECTION", version="2.0")
+app = FastAPI(title="RARE COLLECTION", version="2.1")
 
 def conn():
     c = sqlite3.connect(DB)
@@ -81,11 +81,11 @@ def dto(r):
 
 @app.get("/")
 def home():
-    return {"app": "RARE COLLECTION", "status": "online", "panel": "/panel", "version": "2.0"}
+    return {"app": "RARE COLLECTION", "status": "online", "panel": "/panel", "version": "2.1"}
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "app": "RARE COLLECTION", "version": "2.0", "time": datetime.now(timezone.utc).isoformat()}
+    return {"status": "ok", "app": "RARE COLLECTION", "version": "2.1", "time": datetime.now(timezone.utc).isoformat()}
 
 @app.get("/posts")
 def posts(collection: str | None = None, q: str | None = None):
@@ -230,14 +230,58 @@ def panel():
     return PANEL
 
 PANEL = r'''<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RARE COLLECTION · Power Admin Panel</title><style>
-*{box-sizing:border-box}body{margin:0;background:#050505;color:#f2f2f7;font:15px system-ui}main{max-width:960px;margin:auto;padding:24px}h1{letter-spacing:3.5px;font-size:24px;margin-bottom:4px}.muted{color:#8e8e93;font-size:13px}.card{background:#171717;border:1px solid #2c2c30;border-radius:20px;padding:22px;margin:16px 0}input,textarea,select,button{font:inherit;border-radius:12px;padding:13px;border:1px solid #3a3a40;background:#101014;color:white;width:100%;margin:8px 0}input:focus,textarea:focus,select:focus{outline:none;border-color:#c0c0c0}button{background:#c0c0c0;color:#050505;font-weight:700;border:0;cursor:pointer;transition:opacity 0.2s}button:hover{opacity:0.9}.danger{background:#8c3541;color:white;width:auto;padding:8px 14px;font-size:13px;border-radius:8px}.post{border-top:1px solid #2c2c30;padding:16px 0;overflow-wrap:anywhere}.file-drop{border:2px dashed #3a3a40;border-radius:14px;padding:20px;text-align:center;background:#101014;cursor:pointer;margin:8px 0}.file-drop:hover{border-color:#c0c0c0}@media(max-width:560px){main{padding:14px}}</style></head><body><main><h1>RARE COLLECTION</h1><div class="muted">POWER ADMIN PANEL · 500MB MULTI-MEDIA & CHAT MODERATION</div>
+*{box-sizing:border-box}body{margin:0;background:#050505;color:#f2f2f7;font:15px system-ui}main{max-width:960px;margin:auto;padding:24px}h1{letter-spacing:3.5px;font-size:24px;margin-bottom:4px}.muted{color:#8e8e93;font-size:13px}.card{background:#171717;border:1px solid #2c2c30;border-radius:20px;padding:22px;margin:16px 0}input,textarea,select,button{font:inherit;border-radius:12px;padding:13px;border:1px solid #3a3a40;background:#101014;color:white;width:100%;margin:8px 0}input:focus,textarea:focus,select:focus{outline:none;border-color:#c0c0c0}button{background:#c0c0c0;color:#050505;font-weight:700;border:0;cursor:pointer;transition:opacity 0.2s}button:hover{opacity:0.9}.danger{background:#8c3541;color:white;width:auto;padding:8px 14px;font-size:13px;border-radius:8px}.post{border-top:1px solid #2c2c30;padding:16px 0;overflow-wrap:anywhere}.file-drop{border:2px dashed #3a3a40;border-radius:14px;padding:20px;text-align:center;background:#101014;cursor:pointer;margin:8px 0}.file-drop:hover{border-color:#c0c0c0}.progress-bar{width:100%;background:#101014;border-radius:8px;height:10px;margin-top:10px;overflow:hidden;display:none}.progress-fill{width:0%;height:100%;background:#c0c0c0;transition:width 0.1s}@media(max-width:560px){main{padding:14px}}</style></head><body><main><h1>RARE COLLECTION</h1><div class="muted">POWER ADMIN PANEL · UPLOAD PROGRESS % & MULTI-MEDIA</div>
 <section class="card" id="login"><h3>Admin access</h3><input id="key" type="password" placeholder="Admin Key"><button onclick="login()">UNLOCK PANEL</button><div id="loginmsg" class="muted" style="margin-top:8px"></div></section>
-<section class="card" id="editor" hidden><h2>Create Group Post</h2><div class="muted">Select multiple photos & videos at once. Up to 500MB per file.</div><select id="collection"><option value="rare">Rare Collection</option><option value="gang">Gang</option><option value="night">ညဉ့်ငှက်နဲ့လူပျို</option><option value="htankyaml">Htan Kya Ml (Chat Room)</option><option value="community">Community Lounge</option></select><input id="title" maxlength="180" placeholder="Post title (optional)"><textarea id="body" rows="4" maxlength="10000" placeholder="Write something..."></textarea><select id="type"><option value="mixed">Auto detect (Photos & Videos)</option><option value="image">Photos only</option><option value="video">Videos only</option></select><div class="file-drop" onclick="$('file').click()"><div style="font-weight:bold;color:#f2f2f7">📁 Click or tap to select multiple photos & videos</div><div class="muted" id="fileCount" style="margin-top:4px">No files chosen</div></div><input id="file" type="file" multiple style="display:none" onchange="updateFileCount()"><button onclick="publish()">PUBLISH GROUP POST</button><div id="msg" class="muted" style="margin-top:8px"></div><h2 style="margin-top:28px">Published posts</h2><div style="display:flex;gap:10px"><input id="search" placeholder="Search posts..." oninput="filterPosts()" style="margin:0"></div><div id="posts"></div><button class="danger" onclick="logout()" style="margin-top:20px">LOCK PANEL</button></section></main>
+<section class="card" id="editor" hidden><h2>Create Group Post</h2><div class="muted">Select multiple photos & videos at once. Up to 500MB per file with live upload progress %.</div><select id="collection"><option value="rare">Rare Collection</option><option value="gang">Gang</option><option value="night">ညဉ့်ငှက်နဲ့လူပျို</option><option value="htankyaml">Htan Kya Ml (Chat Room)</option><option value="community">Community Lounge</option></select><input id="title" maxlength="180" placeholder="Post title (optional)"><textarea id="body" rows="4" maxlength="10000" placeholder="Write something..."></textarea><select id="type"><option value="mixed">Auto detect (Photos & Videos)</option><option value="image">Photos only</option><option value="video">Videos only</option></select><div class="file-drop" onclick="$('file').click()"><div style="font-weight:bold;color:#f2f2f7">📁 Click or tap to select multiple photos & videos</div><div class="muted" id="fileCount" style="margin-top:4px">No files chosen</div></div><input id="file" type="file" multiple style="display:none" onchange="updateFileCount()"><button onclick="publish()">PUBLISH GROUP POST</button><div class="progress-bar" id="progressBar"><div class="progress-fill" id="progressFill"></div></div><div id="msg" class="muted" style="margin-top:8px"></div><h2 style="margin-top:28px">Published posts</h2><div style="display:flex;gap:10px"><input id="search" placeholder="Search posts..." oninput="filterPosts()" style="margin:0"></div><div id="posts"></div><button class="danger" onclick="logout()" style="margin-top:20px">LOCK PANEL</button></section></main>
 <script>
 let key='';let allPosts=[];const $=id=>document.getElementById(id);async function api(path,opt={}){opt.headers={...(opt.headers||{}),'X-Admin-Key':key};let r=await fetch(path,opt),j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.detail||r.statusText);return j}
 async function login(){key=$('key').value;try{await api('/admin/list');sessionStorage.setItem('collection_admin_key',key);$('login').hidden=true;$('editor').hidden=false;refresh()}catch(e){$('loginmsg').textContent=e.message;key=''}}
 function updateFileCount(){let files=$('file').files;$('fileCount').textContent=files.length?files.length+' file(s) selected':'No files chosen';}
-async function publish(){try{let f=new FormData();f.append('collection_id',$('collection').value);f.append('title',$('title').value);f.append('body',$('body').value);f.append('media_type',$('type').value);let files=$('file').files;for(let i=0;i<files.length;i++){f.append('uploads',files[i])}await api('/admin/posts',{method:'POST',body:f});$('msg').textContent='Published group post successfully!';$('title').value='';$('body').value='';$('file').value='';updateFileCount();refresh()}catch(e){$('msg').textContent=e.message}}
+function publish(){
+  let files=$('file').files;
+  let f=new FormData();
+  f.append('collection_id',$('collection').value);
+  f.append('title',$('title').value);
+  f.append('body',$('body').value);
+  f.append('media_type',$('type').value);
+  for(let i=0;i<files.length;i++){f.append('uploads',files[i])}
+
+  let bar=$('progressBar'), fill=$('progressFill'), msg=$('msg');
+  bar.style.display='block';
+  fill.style.width='0%';
+  msg.textContent='Starting upload... 0%';
+
+  let xhr=new XMLHttpRequest();
+  xhr.open('POST','/admin/posts',true);
+  xhr.setRequestHeader('X-Admin-Key',key);
+
+  xhr.upload.onprogress=function(e){
+    if(e.lengthComputable){
+      let pct=Math.round((e.loaded/e.total)*100);
+      fill.style.width=pct+'%';
+      msg.textContent='Uploading... '+pct+'%';
+    }
+  };
+
+  xhr.onload=function(){
+    bar.style.display='none';
+    if(xhr.status>=200&&xhr.status<300){
+      msg.textContent='Published group post successfully!';
+      $('title').value='';$('body').value='';$('file').value='';
+      updateFileCount();
+      refresh();
+    }else{
+      try{let j=JSON.parse(xhr.responseText);msg.textContent=j.detail||'Upload failed';}catch(e){msg.textContent='Upload failed ('+xhr.status+')';}
+    }
+  };
+
+  xhr.onerror=function(){
+    bar.style.display='none';
+    msg.textContent='Network error during upload';
+  };
+
+  xhr.send(f);
+}
 async function refresh(){try{let j=await api('/admin/list');allPosts=j.items||[];renderPosts(allPosts)}catch(e){$('posts').textContent=e.message}}
 function filterPosts(){let q=$('search').value.toLowerCase();let filtered=allPosts.filter(p=>(p.title||'').toLowerCase().includes(q)||(p.body||'').toLowerCase().includes(q)||(p.collection_id||'').toLowerCase().includes(q));renderPosts(filtered)}
 function renderPosts(items){$('posts').innerHTML=items.map(p=>'<div class="post"><b>'+esc(p.title||p.media_type)+'</b><div class="muted">'+esc(p.collection_id)+' · '+esc(p.created_at)+'</div><p>'+esc(p.body||'')+'</p>'+(p.media_urls&&p.media_urls.length?p.media_urls.map(u=>'<div style="margin-top:4px"><a style="color:#c0c0c0" target="_blank" href="'+u+'">'+u+'</a></div>').join(''):'')+'<button class="danger" onclick="removePost(\''+p.id+'\')" style="margin-top:10px">DELETE</button></div>').join('')||'<p class="muted">No posts found.</p>'}
