@@ -92,6 +92,12 @@ data class Post(
 enum class MediaFilter { ALL, PHOTOS, VIDEOS }
 enum class AppState { SPLASH, LOADING, MAIN }
 
+fun isVideoUrl(url: String): Boolean {
+    return url.endsWith(".mp4", ignoreCase = true) ||
+            url.endsWith(".webm", ignoreCase = true) ||
+            url.endsWith(".mov", ignoreCase = true)
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -223,8 +229,8 @@ fun CollectionApp() {
     val filteredPosts = remember(posts, mediaFilter) {
         when (mediaFilter) {
             MediaFilter.ALL -> posts
-            MediaFilter.PHOTOS -> posts.filter { it.kind == "image" || it.kind == "mixed" || it.mediaUrls.isNotEmpty() }
-            MediaFilter.VIDEOS -> posts.filter { it.kind == "video" || it.kind == "mixed" || it.mediaUrls.isNotEmpty() }
+            MediaFilter.PHOTOS -> posts.filter { p -> p.mediaUrls.any { !isVideoUrl(it) } || p.kind == "image" }
+            MediaFilter.VIDEOS -> posts.filter { p -> p.mediaUrls.any { isVideoUrl(it) } || p.kind == "video" }
         }
     }
 
@@ -324,7 +330,7 @@ fun CollectionApp() {
 
                                 Spacer(Modifier.weight(1f))
                                 Text(
-                                    "LUXURY EDITION • TELEGRAM ALBUM GRID",
+                                    "LUXURY EDITION • CLOUD SYNCED",
                                     color = DeepGrayText,
                                     fontSize = 8.5.sp,
                                     letterSpacing = 2.sp,
@@ -375,7 +381,7 @@ fun CollectionApp() {
                                         Spacer(Modifier.width(14.dp))
                                         Column {
                                             Text("Latest updates", color = PlatinumWhite, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                            Text("Telegram-style grouped media albums", color = TitaniumGray, fontSize = 11.sp)
+                                            Text("Posts published by admins", color = TitaniumGray, fontSize = 11.sp)
                                         }
                                     }
                                 }
@@ -390,8 +396,8 @@ fun CollectionApp() {
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     FilterChipItem("All (${posts.size})", mediaFilter == MediaFilter.ALL) { mediaFilter = MediaFilter.ALL }
-                                    FilterChipItem("Photos (${posts.count { it.kind == "image" || it.kind == "mixed" }})", mediaFilter == MediaFilter.PHOTOS) { mediaFilter = MediaFilter.PHOTOS }
-                                    FilterChipItem("Videos (${posts.count { it.kind == "video" || it.kind == "mixed" }})", mediaFilter == MediaFilter.VIDEOS) { mediaFilter = MediaFilter.VIDEOS }
+                                    FilterChipItem("Photos (${posts.count { p -> p.mediaUrls.any { !isVideoUrl(it) } || p.kind == "image" }})", mediaFilter == MediaFilter.PHOTOS) { mediaFilter = MediaFilter.PHOTOS }
+                                    FilterChipItem("Videos (${posts.count { p -> p.mediaUrls.any { isVideoUrl(it) } || p.kind == "video" }})", mediaFilter == MediaFilter.VIDEOS) { mediaFilter = MediaFilter.VIDEOS }
                                 }
 
                                 if (filteredPosts.isEmpty()) {
@@ -717,7 +723,6 @@ fun PostCardItem(
 
             if (post.mediaUrls.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
-                // Telegram-Style Album Grid
                 TelegramMediaAlbumGrid(
                     mediaUrls = post.mediaUrls,
                     onPhotoClick = onPhotoClick,
@@ -741,19 +746,19 @@ fun TelegramMediaAlbumGrid(
     onVideoClick: (String) -> Unit
 ) {
     val size = mediaUrls.size
-    when {
-        size == 1 -> {
+    when (size) {
+        1 -> {
             Box(Modifier.fillMaxWidth().height(240.dp)) {
                 SingleMediaCell(url = mediaUrls[0], onPhotoClick = onPhotoClick, onVideoClick = onVideoClick)
             }
         }
-        size == 2 -> {
+        2 -> {
             Row(Modifier.fillMaxWidth().height(180.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box(Modifier.weight(1f).fillMaxHeight()) { SingleMediaCell(mediaUrls[0], onPhotoClick, onVideoClick, isGrid = true) }
                 Box(Modifier.weight(1f).fillMaxHeight()) { SingleMediaCell(mediaUrls[1], onPhotoClick, onVideoClick, isGrid = true) }
             }
         }
-        size == 3 -> {
+        3 -> {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box(Modifier.fillMaxWidth().height(170.dp)) { SingleMediaCell(mediaUrls[0], onPhotoClick, onVideoClick, isGrid = true) }
                 Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -763,7 +768,6 @@ fun TelegramMediaAlbumGrid(
             }
         }
         else -> {
-            // 4 or more items (Telegram style 2x2 grid with remaining count overlay)
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(Modifier.fillMaxWidth().height(130.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box(Modifier.weight(1f).fillMaxHeight()) { SingleMediaCell(mediaUrls[0], onPhotoClick, onVideoClick, isGrid = true) }
@@ -785,9 +789,8 @@ fun TelegramMediaAlbumGrid(
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(Color.Black.copy(alpha = 0.65f))
                                     .clickable {
-                                        // Open first extra or review
                                         val url = mediaUrls[3]
-                                        if (url.endsWith(".mp4", ignoreCase = true) || url.endsWith(".mov", ignoreCase = true)) {
+                                        if (isVideoUrl(url)) {
                                             onVideoClick(url)
                                         } else {
                                             onPhotoClick(url)
@@ -818,9 +821,7 @@ fun SingleMediaCell(
     isGrid: Boolean = false
 ) {
     val ctx = LocalContext.current
-    val isVideo = url.endsWith(".mp4", ignoreCase = true) ||
-            url.endsWith(".webm", ignoreCase = true) ||
-            url.endsWith(".mov", ignoreCase = true)
+    val isVideo = isVideoUrl(url)
 
     Box(
         Modifier
